@@ -20,6 +20,7 @@
 namespace {
 constexpr int Cancelled = -7;
 constexpr int TimeoutMs = 60 * 1000;
+constexpr int ChallengeWaitMs = 30 * 1000;
 constexpr int ImageTimeoutMs = 20 * 1000;
 constexpr int IdleMs = 60 * 1000;
 constexpr int MinimumIntervalSeconds = 30 * 60;
@@ -32,6 +33,7 @@ BrowserFeedFetcher::BrowserFeedFetcher(QObject *parent)
 {
   timeout_.setSingleShot(true);
   connect(&timeout_, &QTimer::timeout, this, [this] {
+    if (waiting_) return requireVerification();
     if (session_) session_->stop();
     finish(-3, tr("Request timed out"));
   });
@@ -210,17 +212,7 @@ void BrowserFeedFetcher::received(const WebViewResponse &response)
   const bool page = response.status == 200 && !FeedBody::isFeed(response.body) &&
       response.contentType.startsWith(QLatin1String("text/html"), Qt::CaseInsensitive);
   if (response.challenge || page) {
-    // 裏では確認画面を進めない。読み込みを止め、利用者に任せる
-    session_->stop();
-    const Job job = current_;
-    // 同じサイトのフィードが複数あっても、知らせるのは1回だけにする
-    const bool first = std::none_of(blocked_.cbegin(), blocked_.cend(), [&job](const QString &url) {
-      return FeedBody::sameSite(QUrl(url), QUrl(job.url));
-    });
-    blocked_.insert(job.feedId, job.url);
-    finish(RequestFeed::BrowserVerification,
-           tr("Browser verification is required again. Right-click the feed and choose \"Verify in Browser\"."));
-    if (first) emit verificationNeeded(job.feedId, job.url);
+    waitForChallenge();
   } else if (response.tooLarge) {
     finish(-6, tr("Feed exceeds the %1 MiB size limit.").arg(WebViewSession::BodyLimit / (1024 * 1024)));
   } else if (response.status == 304) {
@@ -238,14 +230,42 @@ void BrowserFeedFetcher::received(const WebViewResponse &response)
   }
 }
 
-void BrowserFeedFetcher::receivedImage(const WebViewResponse &response)
+void BrowserFeedFetcher::waitForChallenge()
 {
-  if (response.challenge) {
-    // フィードと同じく、裏では確認画面を進めない
+  // 普通のブラウザと同じように、ページを開いたまま待つだけにする。操作はしない。
+  // 確認が済むとページが読み直され、続きの応答が届く
+  if (waiting_) return; // 確認画面が読み直されても、待ち時間は延ばさない
+  waiting_ = true;
+  timeout_.start(ChallengeWaitMs);
+  if (!current_.done) emit stageChanged(current_.feedId, tr("Waiting for browser verification…"));
+}
+
+void BrowserFeedFetcher::requireVerification()
+{
+  // 操作なしでは通らなかった。読み込みを止め、利用者に任せる
+  if (current_.done) {
     session_->stop();
     const QUrl site(current_.url);
     if (!contains(blockedImageSites_, site)) blockedImageSites_.append(site);
     finish(RequestFeed::BrowserVerification);
+    return;
+  }
+  session_->stop();
+  const Job job = current_;
+  // 同じサイトのフィードが複数あっても、知らせるのは1回だけにする
+  const bool first = std::none_of(blocked_.cbegin(), blocked_.cend(), [&job](const QString &url) {
+    return FeedBody::sameSite(QUrl(url), QUrl(job.url));
+  });
+  blocked_.insert(job.feedId, job.url);
+  finish(RequestFeed::BrowserVerification,
+         tr("Browser verification is required again. Right-click the feed and choose \"Verify in Browser\"."));
+  if (first) emit verificationNeeded(job.feedId, job.url);
+}
+
+void BrowserFeedFetcher::receivedImage(const WebViewResponse &response)
+{
+  if (response.challenge) {
+    waitForChallenge();
   } else if (response.status == 200 && !response.tooLarge) {
     finish(0, {}, response.body);
   } else {
@@ -257,6 +277,7 @@ void BrowserFeedFetcher::finish(int result, const QString &error, const QByteArr
 {
   if (!busy_) return;
   busy_ = false;
+  waiting_ = false;
   timeout_.stop();
   const Job job = std::exchange(current_, {});
   if (job.done) {

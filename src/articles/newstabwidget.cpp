@@ -1303,7 +1303,8 @@ QString NewsTabWidget::formatArticleDate(int row) const
   const QDateTime dtLocal = FeedDate::articleLocalTime(
       newsModel_->dataField(row, "published").toString(),
       newsModel_->dataField(row, "received").toString());
-  if (QDateTime::currentDateTime().date() <= dtLocal.date())
+  // JP: 簡略表示が無効なら、記事欄でも今日の記事に日付を付ける
+  if (mainWindow_->simplifiedDateTime_ && QDateTime::currentDateTime().date() <= dtLocal.date())
     return dtLocal.toString(mainWindow_->formatTime_);
   return dtLocal.toString(mainWindow_->formatDate_ + " " + mainWindow_->formatTime_);
 }

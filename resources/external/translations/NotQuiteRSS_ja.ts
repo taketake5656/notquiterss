@@ -1838,6 +1838,21 @@ All %2 feeds in this folder are disabled.</source>
     </message>
 </context>
 <context>
+    <name>ImageBlock</name>
+    <message>
+        <source>Do not load images from these domains (one per line):</source>
+        <translation>次のドメインの画像を読み込まない (1行に1つ):</translation>
+    </message>
+    <message>
+        <source>Subdomains are included. Use this to hide advertising images.</source>
+        <translation>サブドメインも対象になります。広告の画像を隠すときに使います。</translation>
+    </message>
+    <message>
+        <source>Restore Defaults</source>
+        <translation>既定値に戻す</translation>
+    </message>
+</context>
+<context>
     <name>ItemAction</name>
     <message>
         <source>Mark News as Read</source>

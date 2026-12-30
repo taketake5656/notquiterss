@@ -1,6 +1,8 @@
 # 日本語版フォークの独自ソース
 HEADERS += \
     $$PWD/exstore.h \
+    $$PWD/imageblock.h \
+    $$PWD/imagehosts.h \
     $$PWD/jpdefaults.h \
     $$PWD/webview/browserfeedfetcher.h \
     $$PWD/webview/browserfeeds.h \
@@ -9,6 +11,8 @@ HEADERS += \
     $$PWD/webview/webviewsession.h
 SOURCES += \
     $$PWD/exstore.cpp \
+    $$PWD/imageblock.cpp \
+    $$PWD/imagehosts.cpp \
     $$PWD/jpdefaults.cpp \
     $$PWD/webview/browserfeedfetcher.cpp \
     $$PWD/webview/browserfeeds.cpp \

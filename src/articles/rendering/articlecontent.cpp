@@ -125,6 +125,7 @@ struct Writer {
   bool imagesEnabled;
   QSet<QUrl> *images;
   int nodes;
+  bool (*isBlocked)(const QUrl &) = nullptr; // JP:
   Writer(const QUrl &b, const QString &p, bool enabled, QSet<QUrl> *allowed)
     : base(b), prefix(p), imagesEnabled(enabled), images(allowed), nodes(0) {}
   QString render(xmlNode *node, int depth = 0) {
@@ -191,6 +192,7 @@ struct Writer {
           out += attr(node, "alt").toHtmlEscaped();
           continue;
         }
+        if (isBlocked && isBlocked(url)) continue; // JP: 広告などの画像は跡も残さない
         attributes += attribute("src", url.toString());
         attributes += attribute("style", "max-width:100%;height:auto;");
         images->insert(url);
@@ -263,7 +265,8 @@ bool ArticleContent::isRemoteImage(const QUrl &url) {
   return isExternalLink(url) && (url.scheme() == "http" || url.scheme() == "https");
 }
 QString ArticleContent::sanitize(const QString &html, const QUrl &baseUrl, const QString &anchorPrefix,
-                                bool loadImages, QSet<QUrl> *images) {
+                                bool loadImages, QSet<QUrl> *images,
+                                bool (*isBlocked)(const QUrl &)) {
   const QByteArray bytes = html.toUtf8();
   if (bytes.size() > 4 * 1024 * 1024) return QStringLiteral("<p>Article is too large to display. Open the original article externally.</p>");
   // NONET, no DTD loading/entity substitution, and libxml's normal parser limits.
@@ -271,6 +274,7 @@ QString ArticleContent::sanitize(const QString &html, const QUrl &baseUrl, const
     HTML_PARSE_NONET | HTML_PARSE_NOERROR | HTML_PARSE_NOWARNING | HTML_PARSE_RECOVER);
   if (!doc) return html.toHtmlEscaped();
   Writer writer(baseUrl, anchorPrefix, loadImages, images);
+  writer.isBlocked = isBlocked; // JP:
   const QString result = writer.render(xmlDocGetRootElement(doc));
   xmlFreeDoc(doc);
   return result;

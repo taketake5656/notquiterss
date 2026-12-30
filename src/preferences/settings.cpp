@@ -196,7 +196,7 @@ void Settings::remove(const QString &key)
 
 namespace AppSettings {
 const Setting<QString> externalBrowser = {"Settings/externalBrowser", QString()};
-const Setting<QString> iconStyle = {"Settings/iconStyle", QStringLiteral("automatic")};
+const Setting<QString> iconStyle = {"Settings/iconStyle", QStringLiteral("classic")}; // JP: 既定をQuiteRSS風に
 const Setting<QString> toolBarStyle = {"Settings/toolBarStyle", QStringLiteral("toolBarStyleTuI_")};
 const Setting<QString> mainToolBar = {
   "Settings/mainToolBar",

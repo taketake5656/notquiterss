@@ -391,7 +391,7 @@ void MainWindow::loadSettings()
       settings.value("autocollapseFolder", false).toBool();
 
 #ifndef Q_OS_MAC
-  showMenuBarAct_->setChecked(settings.value("showMenuBar", false).toBool());
+  showMenuBarAct_->setChecked(settings.value("showMenuBar", true).toBool()); // JP: 既定で表示
 #else
   showMenuBarAct_->setChecked(true);
 #endif

@@ -4,6 +4,8 @@ HEADERS += \
     $$PWD/imageblock.h \
     $$PWD/imagehosts.h \
     $$PWD/jpdefaults.h \
+    $$PWD/migration/migrationdialog.h \
+    $$PWD/migration/quiterssmigration.h \
     $$PWD/webview/browserfeedfetcher.h \
     $$PWD/webview/browserfeeds.h \
     $$PWD/webview/feedbody.h \
@@ -14,6 +16,8 @@ SOURCES += \
     $$PWD/imageblock.cpp \
     $$PWD/imagehosts.cpp \
     $$PWD/jpdefaults.cpp \
+    $$PWD/migration/migrationdialog.cpp \
+    $$PWD/migration/quiterssmigration.cpp \
     $$PWD/webview/browserfeedfetcher.cpp \
     $$PWD/webview/browserfeeds.cpp \
     $$PWD/webview/feedbody.cpp \

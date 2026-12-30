@@ -26,6 +26,7 @@
 #include "database/database.h"
 #include "globals.h"
 #include "jp/jpdefaults.h" // JP:
+#include "jp/migration/migrationdialog.h" // JP:
 #include "network/networkmanager.h"
 #include "preferences/settings.h"
 #include "widgets/appicon.h"
@@ -199,6 +200,7 @@ MainApplication::MainApplication(int &argc, char **argv)
   QElapsedTimer stepTimer;
   stepTimer.start();
 
+  MigrationDialog::applyScheduled(); // JP: 予約済みの移行。設定とDBを読む前に行う
   createSettings();
   JpDefaults::applyUiFont(); // JP: 警告画面を含む画面全体のフォント
   AppIcon::initialize(AppSettings::iconStyle.get());
@@ -326,6 +328,9 @@ MainApplication::MainApplication(int &argc, char **argv)
       if (!isClosing()) emit mainWindow_->signalGetAllFeedsStartup();
     });
   }
+
+  // JP: 移行の結果
+  QTimer::singleShot(0, mainWindow_, [this] { if (!isClosing()) MigrationDialog::showResult(mainWindow_); });
 
   DatabaseBackup::instance()->start();
   commandTimer_.setSingleShot(true);

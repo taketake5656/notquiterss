@@ -88,6 +88,8 @@ void SearchLineEdit::refreshLabel()
 
 bool SearchLineEdit::event(QEvent *event)
 {
+  // JP: フォントの変更後に、案内の文字が欠けないようにする
+  if (event->type() == QEvent::LayoutRequest && findLabel_) findLabel_->adjustSize();
   if (event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress) {
     auto *key = static_cast<QKeyEvent *>(event);
     if (key->key() == Qt::Key_Escape && key->modifiers() == Qt::NoModifier) {

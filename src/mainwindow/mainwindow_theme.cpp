@@ -259,7 +259,7 @@ QFont MainWindow::defaultFontForOption(int row)
 
 QFont MainWindow::fontForOption(int row) const
 {
-  if (row == 0) return feedsView_->font();
+  if (row == 0) return feedsModel_->font_; // JP: 表示中の値は画面全体のフォントに置き換わることがある
   if (row < 0 || row >= kFontOptionCount) return qApp->font();
   const auto &spec = ThemeBindings::kFonts[row];
   return QFont(this->*(spec.familyMember), this->*(spec.sizeMember));
@@ -362,6 +362,7 @@ void MainWindow::refreshApplicationAppearance()
 
   ListAppearance::applyHover(categoriesTree_, mainApp->applicationStyle().followsSystem()
                              ? ListAppearance::Native : ListAppearance::Tree);
+  setFontForOption(0, feedsModel_->font_); // JP: スタイルの再設定で失われた指定を戻す
 
   mainSplitter_->setStyleSheet(
         QString("QSplitter::handle {background: qlineargradient("

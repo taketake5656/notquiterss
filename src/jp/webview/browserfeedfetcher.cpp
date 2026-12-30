@@ -20,6 +20,7 @@
 namespace {
 constexpr int Cancelled = -7;
 constexpr int TimeoutMs = 60 * 1000;
+constexpr int ImageTimeoutMs = 20 * 1000;
 constexpr int IdleMs = 60 * 1000;
 constexpr int MinimumIntervalSeconds = 30 * 60;
 const QString ModeName = QStringLiteral("jp.fetchMode");
@@ -30,7 +31,6 @@ BrowserFeedFetcher::BrowserFeedFetcher(QObject *parent)
   : QObject(parent)
 {
   timeout_.setSingleShot(true);
-  timeout_.setInterval(TimeoutMs);
   connect(&timeout_, &QTimer::timeout, this, [this] {
     if (session_) session_->stop();
     finish(-3, tr("Request timed out"));
@@ -112,7 +112,7 @@ void BrowserFeedFetcher::enqueue(int feedId, const QString &url)
     emit finished(Cancelled, feedId, url, {}, {}, {});
     return;
   }
-  queue_.enqueue({feedId, url});
+  queue_.enqueue({feedId, url, {}, {}});
   next();
 }
 
@@ -124,19 +124,66 @@ void BrowserFeedFetcher::prefetch(int feedId, const QString &url, const QByteArr
 
 void BrowserFeedFetcher::verified(const QString &url)
 {
+  removeSite(blockedImageSites_, QUrl(url));
   for (auto it = blocked_.begin(); it != blocked_.end();) {
     if (FeedBody::sameSite(QUrl(it.value()), QUrl(url))) it = blocked_.erase(it);
     else ++it;
   }
 }
 
+bool BrowserFeedFetcher::contains(const QList<QUrl> &sites, const QUrl &url)
+{
+  return std::any_of(sites.cbegin(), sites.cend(),
+                     [&url](const QUrl &site) { return FeedBody::sameSite(site, url); });
+}
+
+void BrowserFeedFetcher::removeSite(QList<QUrl> &sites, const QUrl &url)
+{
+  sites.erase(std::remove_if(sites.begin(), sites.end(), [&url](const QUrl &site) {
+    return FeedBody::sameSite(site, url) || FeedBody::sameSite(url, site);
+  }), sites.end());
+}
+
+bool BrowserFeedFetcher::loadImage(const QUrl &url, bool challenged, QObject *owner,
+                                   std::function<void(const QByteArray &)> done)
+{
+  if (closed_ || clearing_ || (!challenged && !contains(imageSites_, url))) return false;
+  {
+    QMutexLocker lock(&mutex_);
+    if (std::none_of(modes_.cbegin(), modes_.cend(), [&url](const QString &feed) {
+          return FeedBody::sameSite(QUrl(feed), url);
+        })) return false;
+  }
+  if (!contains(imageSites_, url)) imageSites_.append(url);
+  images_.enqueue({0, QString::fromUtf8(url.toEncoded()), owner, std::move(done)});
+  // 呼び出し元の処理が終わってから始める
+  QMetaObject::invokeMethod(this, &BrowserFeedFetcher::next, Qt::QueuedConnection);
+  return true;
+}
+
 void BrowserFeedFetcher::next()
 {
-  if (busy_ || closed_ || queue_.isEmpty()) return;
-  current_ = queue_.dequeue();
+  if (busy_ || closed_) return;
+  Job job;
+  while (!job.done && !images_.isEmpty()) {
+    job = images_.dequeue();
+    if (!job.owner) job = {}; // 別の記事に移った
+    else if (contains(blockedImageSites_, QUrl(job.url))) {
+      job.done({});
+      job = {};
+    }
+  }
+  if (!job.done) {
+    if (queue_.isEmpty()) {
+      if (session_ && !idle_.isActive()) idle_.start();
+      return;
+    }
+    job = queue_.dequeue();
+  }
+  current_ = job;
   busy_ = true;
   idle_.stop();
-  emit stageChanged(current_.feedId, tr("Connecting…"));
+  if (!current_.done) emit stageChanged(current_.feedId, tr("Connecting…"));
 
   if (!session_) {
     // 画面には出さない。大きさだけは普通の窓と同じにしておく
@@ -151,13 +198,14 @@ void BrowserFeedFetcher::next()
       finish(-1, error);
     });
   }
-  timeout_.start();
+  timeout_.start(current_.done ? ImageTimeoutMs : TimeoutMs);
   session_->navigate(QUrl::fromEncoded(current_.url.toUtf8()));
 }
 
 void BrowserFeedFetcher::received(const WebViewResponse &response)
 {
   if (!busy_) return;
+  if (current_.done) return receivedImage(response);
   // Cloudflare以外の確認画面は、専用のヘッダがなくHTMLのページとして届く
   const bool page = response.status == 200 && !FeedBody::isFeed(response.body) &&
       response.contentType.startsWith(QLatin1String("text/html"), Qt::CaseInsensitive);
@@ -190,14 +238,34 @@ void BrowserFeedFetcher::received(const WebViewResponse &response)
   }
 }
 
+void BrowserFeedFetcher::receivedImage(const WebViewResponse &response)
+{
+  if (response.challenge) {
+    // フィードと同じく、裏では確認画面を進めない
+    session_->stop();
+    const QUrl site(current_.url);
+    if (!contains(blockedImageSites_, site)) blockedImageSites_.append(site);
+    finish(RequestFeed::BrowserVerification);
+  } else if (response.status == 200 && !response.tooLarge) {
+    finish(0, {}, response.body);
+  } else {
+    finish(-1);
+  }
+}
+
 void BrowserFeedFetcher::finish(int result, const QString &error, const QByteArray &data, const QString &codecName)
 {
   if (!busy_) return;
   busy_ = false;
   timeout_.stop();
   const Job job = std::exchange(current_, {});
-  emit finished(result, job.feedId, job.url, error, data, codecName);
-  if (queue_.isEmpty()) {
+  if (job.done) {
+    if (job.owner) job.done(data);
+  } else {
+    if (result == 0) removeSite(blockedImageSites_, QUrl(job.url));
+    emit finished(result, job.feedId, job.url, error, data, codecName);
+  }
+  if (queue_.isEmpty() && images_.isEmpty()) {
     if (session_) idle_.start();
   } else {
     // 呼び出し元の処理が終わってから次に進む
@@ -210,7 +278,18 @@ void BrowserFeedFetcher::cancelAll()
   const QQueue<Job> queued = std::exchange(queue_, {});
   for (const Job &job : queued)
     emit finished(Cancelled, job.feedId, job.url, {}, {}, {});
-  if (busy_) {
+  if (busy_ && !current_.done) {
+    if (session_) session_->stop();
+    finish(Cancelled);
+  }
+}
+
+void BrowserFeedFetcher::cancelImages()
+{
+  const QQueue<Job> queued = std::exchange(images_, {});
+  for (const Job &job : queued)
+    if (job.owner) job.done({});
+  if (busy_ && current_.done) {
     if (session_) session_->stop();
     finish(Cancelled);
   }
@@ -236,6 +315,7 @@ void BrowserFeedFetcher::shutdown()
 {
   if (closed_) return;
   cancelAll();
+  cancelImages();
   closed_ = true;
   closeBrowser();
 }
@@ -245,9 +325,11 @@ void BrowserFeedFetcher::clearData(std::function<void(bool)> done)
   if (clearing_) return;
   clearing_ = true;
   cancelAll();
+  cancelImages();
   closeBrowser();
   lastSuccess_.clear();
   blocked_.clear();
+  blockedImageSites_.clear();
   removeProfile(20, std::move(done));
 }
 

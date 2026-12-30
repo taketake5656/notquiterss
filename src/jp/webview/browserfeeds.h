@@ -5,9 +5,13 @@
 #include <QByteArray>
 #include <QString>
 
+#include <functional>
+
 class FeedPropertiesDialog;
 class MainWindow;
 class QMenu;
+class QObject;
+class QUrl;
 class QWidget;
 class RequestFeed;
 
@@ -23,6 +27,11 @@ void attach(RequestFeed *requests, MainWindow *window);
 bool request(int feedId, const QString &url);
 // 確認画面で失敗したときの説明
 QString blockedMessage(const QString &provider);
+
+// 認証用ブラウザを使うフィードと同じサイトの画像を読み込む。引き受けたらtrueを返す。
+// 詳細は BrowserFeedFetcher::loadImage。GUIスレッドから呼ぶ
+bool loadImage(const QUrl &url, bool challenged, QObject *owner,
+               std::function<void(const QByteArray &)> done);
 
 // 利用者に確認画面を操作してもらい、フィードの本文を受け取る
 bool verify(QWidget *parent, const QString &url, QByteArray &data, QString &codecName);

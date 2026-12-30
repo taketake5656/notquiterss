@@ -21,6 +21,7 @@
 #include "app/mainapplication.h"
 #include "app/globals.h"
 #include "jp/imageblock.h" // JP:
+#include "jp/webview/browserfeeds.h" // JP:
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QCoreApplication>
@@ -70,7 +71,7 @@ public:
       if (allowed) fetch(url());
       else finish(QNetworkReply::ContentAccessDenied, "Article resource blocked");
     });
-    QTimer::singleShot(30000, this, [this]() { if (!done_) finish(QNetworkReply::TimeoutError, "Article image timed out"); });
+    QTimer::singleShot(30000, this, [this]() { if (!done_ && !browser_) finish(QNetworkReply::TimeoutError, "Article image timed out"); });
   }
   ~ImageReply() override {
     if (pending_) { pending_->disconnect(this); pending_->abort(); pending_->deleteLater(); }
@@ -108,8 +109,21 @@ private:
     else { emit metaDataChanged(); emit readyRead(); }
     emit finished();
   }
+  // JP: 確認画面のあるサイトの画像を、認証用ブラウザで読み込む。制限時間は1枚ごとに数える
+  bool fetchInBrowser(const QUrl &target, bool challenged) {
+    if (!BrowserFeeds::loadImage(target, challenged, this, [this, target](const QByteArray &data) {
+          if (done_) return;
+          body_ = data;
+          finishImage(target);
+        })) return false;
+    browser_ = true;
+    if (pending_) { pending_->deleteLater(); pending_ = nullptr; }
+    body_.clear();
+    return true;
+  }
   void fetch(const QUrl &target) {
     if (done_) return;
+    if (fetchInBrowser(target, false)) return; // JP:
     ArticleImages::trace("fetch " + ArticleImages::describeUrl(target));
     QNetworkRequest request(target);
     if (target.scheme() == QLatin1String("https")) {
@@ -154,6 +168,9 @@ private:
                            " status=" + pending_->attribute(QNetworkRequest::HttpStatusCodeAttribute).toString() +
                            " content-type=" + pending_->header(QNetworkRequest::ContentTypeHeader).toString() +
                            " error=" + QString::number(int(pending_->error())));
+      // JP: 確認画面で止められた画像
+      if (pending_->rawHeader("cf-mitigated").compare("challenge", Qt::CaseInsensitive) == 0 &&
+          fetchInBrowser(pending_->url(), true)) return;
       if (pending_->error() != NoError) { finish(pending_->error(), pending_->errorString()); return; }
       const QUrl redirect = pending_->attribute(QNetworkRequest::RedirectionTargetAttribute).toUrl();
       if (!redirect.isEmpty()) {
@@ -167,19 +184,22 @@ private:
         fetch(target); return;
       }
       body_ += pending_->readAll();
-      if (body_.size() > 16 * 1024 * 1024) { finish(QNetworkReply::ContentAccessDenied, "Article image exceeds size limit"); return; }
-      QBuffer buffer(&body_); buffer.open(QIODevice::ReadOnly);
-      QImageReader reader(&buffer);
-      const QByteArray format = ArticleImages::validatedFormat(reader, pending_->url());
-      if (format.isEmpty()) {
-        finish(QNetworkReply::ContentAccessDenied, "Unsupported article image"); return;
-      }
-      setAttribute(QNetworkRequest::HttpStatusCodeAttribute, 200);
-      setAttribute(QNetworkRequest::HttpReasonPhraseAttribute, QStringLiteral("OK"));
-      setHeader(QNetworkRequest::ContentTypeHeader, "image/" + QString::fromLatin1(format));
-      setHeader(QNetworkRequest::ContentLengthHeader, body_.size());
-      finish();
+      finishImage(pending_->url()); // JP: 認証用ブラウザと共用
     });
+  }
+  void finishImage(const QUrl &source) {
+    if (body_.size() > 16 * 1024 * 1024) { finish(QNetworkReply::ContentAccessDenied, "Article image exceeds size limit"); return; }
+    QBuffer buffer(&body_); buffer.open(QIODevice::ReadOnly);
+    QImageReader reader(&buffer);
+    const QByteArray format = ArticleImages::validatedFormat(reader, source);
+    if (format.isEmpty()) {
+      finish(QNetworkReply::ContentAccessDenied, "Unsupported article image"); return;
+    }
+    setAttribute(QNetworkRequest::HttpStatusCodeAttribute, 200);
+    setAttribute(QNetworkRequest::HttpReasonPhraseAttribute, QStringLiteral("OK"));
+    setHeader(QNetworkRequest::ContentTypeHeader, "image/" + QString::fromLatin1(format));
+    setHeader(QNetworkRequest::ContentLengthHeader, body_.size());
+    finish();
   }
   QNetworkAccessManager *fetcher_;
   QSslConfiguration &imageSsl_;
@@ -188,6 +208,7 @@ private:
   qint64 offset_;
   int redirects_;
   bool done_;
+  bool browser_ = false; // JP:
 };
 }
 

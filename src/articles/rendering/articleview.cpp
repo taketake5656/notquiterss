@@ -84,6 +84,13 @@ public:
         return;
       }
     }
+    // JP: 画像がない間の印を、画像の大きさに引き伸ばさない
+    if (!view_->imagesCache_.contains(QUrl(name))) {
+      doc->resource(QTextDocument::ImageResource, QUrl(name)); // 読み込みは描画のときに始まる
+      static const QImage mark = placeholder();
+      painter->drawImage(QRectF(rect.topLeft(), rect.size().boundedTo(QSizeF(mark.size()))), mark);
+      return;
+    }
     const bool prev = painter->testRenderHint(QPainter::SmoothPixmapTransform);
     painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
     if (view_->lanczos_ && AppSettings::highQualityImageScaling.get() &&
@@ -458,6 +465,7 @@ void ArticleView::requestImage(const QUrl &url) {
     const QImage image = reply->error() == QNetworkReply::NoError ? readImage(url, bytes) : QImage();
     if (image.isNull()) {
       failed_.insert(url);
+      shrinkFailedImage(url); // JP:
       ArticleImages::trace("article image unavailable " + ArticleImages::describeUrl(url));
     } else {
       installImage(url, image);
@@ -542,6 +550,23 @@ void ArticleView::installImage(const QUrl &url, const QImage &image) {
   viewport()->update();
 }
 
+// JP: 読み込めなかった画像のために、大きな空白を残さない
+void ArticleView::shrinkFailedImage(const QUrl &url) {
+  const ViewState state = saveView();
+  QTextCursor edit(document());
+  edit.beginEditBlock();
+  for (const ImageSpan &span : std::as_const(imageSpans_)) {
+    if (span.url != url) continue;
+    QTextCursor cursor(document());
+    cursor.setPosition(span.position);
+    cursor.setPosition(span.position + span.length, QTextCursor::KeepAnchor);
+    const QTextCharFormat format = cursor.charFormat();
+    if (format.isImageFormat()) scaleImageCursor(cursor, format);
+  }
+  edit.endEditBlock();
+  restoreView(state);
+}
+
 void ArticleView::updateProgress() {
   emit loadProgress(requested_ ? completed_ * 100 / requested_ : 100);
   if (pending_.isEmpty() && loading_) {
@@ -602,6 +627,11 @@ void ArticleView::scaleImageCursor(QTextCursor &cursor, const QTextCharFormat &f
   }
   else if (w <= 0) w = h * pixels.width() / qMax(1, pixels.height());
   else if (h <= 0) h = w * pixels.height() / qMax(1, pixels.width());
+  // JP: 読み込めなかった画像は、印の大きさにする
+  if (failed_.contains(QUrl(image.name())) && (w > pixels.width() || h > pixels.height())) {
+    w = pixels.width();
+    h = pixels.height();
+  }
   const qreal width = qMin(w * zoom_, qreal(qMax(16, viewport()->width() - 32)));
   image.setWidth(width);
   image.setHeight(h * width / qMax(qreal(1), w));

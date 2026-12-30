@@ -105,6 +105,7 @@ private:
   void requestImage(const QUrl &url);
   QImage readImage(const QUrl &url, const QByteArray &bytes);
   void installImage(const QUrl &url, const QImage &image);
+  void shrinkFailedImage(const QUrl &url); // JP:
   void updateProgress();
   ArticleImages *images_;
   LanczosScaler *lanczos_ = nullptr;

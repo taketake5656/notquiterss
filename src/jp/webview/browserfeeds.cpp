@@ -5,6 +5,7 @@
 #include "verificationdialog.h"
 #include "webviewsession.h"
 #include "app/mainapplication.h"
+#include "articles/rendering/articleview.h"
 #include "feeds/feedpropertiesdialog.h"
 #include "feeds/update/requestfeed.h"
 #include "mainwindow/mainwindow.h"
@@ -134,6 +135,8 @@ void addMenuAction(QMenu *menu, MainWindow *window, int feedId, const QString &u
     QByteArray data;
     QString codecName;
     if (!verify(window, url, data, codecName)) return;
+    // 確認画面で止まっていた画像を、開いたままの記事に出す
+    for (auto *view : window->findChildren<ArticleView *>()) view->retryFailedImages();
     auto access = DatabaseUi::tryAccess(window);
     if (!access.owns_lock()) return;
     auto *instance = fetcher.load();

@@ -69,6 +69,7 @@ private:
   void receivedImage(const WebViewResponse &response);
   void waitForChallenge();
   void requireVerification();
+  void notifyImageSite(const QUrl &site);
   void cancelImages();
   static bool contains(const QList<QUrl> &sites, const QUrl &url);
   static void removeSite(QList<QUrl> &sites, const QUrl &url);
@@ -80,7 +81,8 @@ private:
   QQueue<Job> queue_;
   QQueue<Job> images_;                // 記事を開いて待っているので、フィードより先に読み込む
   QList<QUrl> imageSites_;            // 通常の取得では画像を読み込めないサイト
-  QList<QUrl> blockedImageSites_;     // 画像でも確認画面が出たサイト。認証されるまで接続しない
+  QList<QUrl> blockedImageSites_;     // 画像の確認画面が時間切れになったサイト。認証か再試行の時刻まで接続しない
+  QList<QUrl> notifiedImageSites_;    // 画像の認証が必要だと知らせたサイト
   Job current_;
   bool busy_ = false;
   bool waiting_ = false;              // 確認画面が終わるのを待っている

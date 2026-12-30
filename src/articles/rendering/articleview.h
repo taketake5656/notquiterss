@@ -57,6 +57,7 @@ public:
   QImage image(const QUrl &url) const { return imagesCache_.value(url); }
   QString exportHtml() const;
   void disconnectObjects();
+  void retryFailedImages(); // JP:
 
 signals:
   void articleContentChanged();

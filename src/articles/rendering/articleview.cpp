@@ -571,6 +571,18 @@ void ArticleView::shrinkFailedImage(const QUrl &url) {
   restoreView(state);
 }
 
+// JP: ブラウザでの認証が済んだら、読み込めなかった画像をもう一度読み込む
+void ArticleView::retryFailedImages() {
+  const QSet<QUrl> failed = failed_;
+  for (const QUrl &url : failed) {
+    if (!allowedImages_.contains(url) || !ArticleContent::isRemoteImage(url)) continue;
+    failed_.remove(url);
+    pending_.insert(url);
+    ++requested_;
+    requestImage(url);
+  }
+}
+
 void ArticleView::updateProgress() {
   emit loadProgress(requested_ ? completed_ * 100 / requested_ : 100);
   if (pending_.isEmpty() && loading_) {

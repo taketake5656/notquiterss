@@ -135,6 +135,7 @@ void BrowserFeedFetcher::prefetch(int feedId, const QString &url, const QByteArr
 void BrowserFeedFetcher::verified(const QString &url)
 {
   removeSite(blockedImageSites_, QUrl(url));
+  removeSite(notifiedImageSites_, QUrl(url));
   for (auto it = blocked_.begin(); it != blocked_.end();) {
     if (FeedBody::sameSite(QUrl(it.value()), QUrl(url))) it = blocked_.erase(it);
     else ++it;
@@ -259,6 +260,7 @@ void BrowserFeedFetcher::requireVerification()
       blockedImageSites_.append(site);
       // 一時的な不調のこともあるので、しばらくしたらまた読み込めるようにする
       QTimer::singleShot(ImageRetryMs, this, [this, site] { removeSite(blockedImageSites_, site); });
+      notifyImageSite(site);
     }
     finish(RequestFeed::BrowserVerification, QStringLiteral("verification timeout"));
     return;
@@ -275,11 +277,32 @@ void BrowserFeedFetcher::requireVerification()
   if (first) emit verificationNeeded(job.feedId, job.url);
 }
 
+void BrowserFeedFetcher::notifyImageSite(const QUrl &site)
+{
+  // 5分ごとの再試行のたびには知らせない。認証か読み込みが成功するまで1回だけにする
+  if (contains(notifiedImageSites_, site)) return;
+  int feedId = 0;
+  QString feed;
+  {
+    QMutexLocker lock(&mutex_);
+    for (auto it = modes_.cbegin(); it != modes_.cend(); ++it) {
+      if (!FeedBody::sameSite(QUrl(it.value()), site)) continue;
+      feedId = it.key();
+      feed = it.value();
+      break;
+    }
+  }
+  if (!feedId) return;
+  notifiedImageSites_.append(site);
+  emit verificationNeeded(feedId, feed);
+}
+
 void BrowserFeedFetcher::receivedImage(const WebViewResponse &response)
 {
   if (response.challenge) {
     waitForChallenge();
   } else if (response.status == 200 && !response.tooLarge) {
+    removeSite(notifiedImageSites_, QUrl(current_.url));
     finish(0, {}, response.body);
   } else {
     finish(-1, response.tooLarge ? QStringLiteral("too large") : QStringLiteral("HTTP %1").arg(response.status));
@@ -365,6 +388,7 @@ void BrowserFeedFetcher::clearData(std::function<void(bool)> done)
   lastSuccess_.clear();
   blocked_.clear();
   blockedImageSites_.clear();
+  notifiedImageSites_.clear();
   removeProfile(20, std::move(done));
 }
 

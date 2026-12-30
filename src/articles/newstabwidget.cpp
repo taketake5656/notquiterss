@@ -440,7 +440,10 @@ void NewsTabWidget::refreshAppearance(bool reloadArticle)
   articlePalette.setColor(QPalette::Text, QColor(mainWindow_->newsTextColor_));
   articleView_->setPalette(articlePalette);
 
-  if (reloadArticle) reloadDisplayedArticle();
+  if (reloadArticle) {
+    newspaperCache_.clear(); // JP: 表示しない画像の設定を反映する
+    reloadDisplayedArticle();
+  }
 }
 
 void NewsTabWidget::reloadDisplayedArticle()

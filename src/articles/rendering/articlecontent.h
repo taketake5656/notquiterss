@@ -39,6 +39,7 @@ bool isExternalLink(const QUrl &url);
 bool isRemoteImage(const QUrl &url);
 bool isInlineImage(const QUrl &url);
 QString sanitize(const QString &html, const QUrl &baseUrl, const QString &anchorPrefix,
-                 bool loadImages, QSet<QUrl> *images);
+                 bool loadImages, QSet<QUrl> *images,
+                 bool (*isBlocked)(const QUrl &) = nullptr); // JP: 表示しない画像の判定
 }
 #endif

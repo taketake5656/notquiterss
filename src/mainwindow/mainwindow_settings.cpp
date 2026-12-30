@@ -34,6 +34,7 @@
 #include "app/mainapplication.h"
 #include "preferences/settings.h"
 #include "jp/jpdefaults.h" // JP:
+#include "jp/imageblock.h" // JP:
 #include "trayiconcontroller.h"
 #include "feeds/update/updatefeeds.h"
 #include <QDir>
@@ -948,6 +949,7 @@ void MainWindow::showOptionDlg(int index)
   if (optionsDialog_->isPageSaveEligible(OptionsDialog::PageBrowser)) {
     auto *p = optionsDialog_->browserPage();
     preloadNewspaperPages_ = p->preloadNewspaperPages_->value();
+    ImageBlock::saveOption(p); // JP:
     AppSettings::externalBrowserOn.set(p->customExternalBrowser_->isChecked() ? 2 : 1);
     AppSettings::externalBrowser.set(p->externalBrowser_->text());
     AppSettings::returnFocusAfterLink.set(p->returnFocusAfterLink_->isChecked());

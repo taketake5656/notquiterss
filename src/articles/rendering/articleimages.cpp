@@ -20,6 +20,7 @@
 #include "articlecontent.h"
 #include "app/mainapplication.h"
 #include "app/globals.h"
+#include "jp/imageblock.h" // JP:
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QCoreApplication>
@@ -158,6 +159,7 @@ private:
       if (!redirect.isEmpty()) {
         const QUrl target = pending_->url().resolved(redirect);
         if (++redirects_ > 5 || !ArticleContent::isRemoteImage(target) ||
+            ImageBlock::isBlocked(target) || // JP:
             (pending_->url().scheme() == "https" && target.scheme() != "https")) {
           finish(QNetworkReply::ContentAccessDenied, "Article image redirect blocked"); return;
         }

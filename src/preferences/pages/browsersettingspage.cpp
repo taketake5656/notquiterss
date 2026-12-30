@@ -6,6 +6,7 @@
 #include "preferences/settings.h"
 #include "projectmetadata.h"
 #include "widgets/lineedit.h"
+#include "jp/imageblock.h" // JP:
 
 #include <QButtonGroup>
 #include <QCheckBox>
@@ -33,6 +34,7 @@ BrowserSettingsPage::BrowserSettingsPage(QWidget *parent,
                 OptionsDialog::tr("pages in newspaper mode"), OptionsDialog::tr("0 disables image preloading"),
                 QStringLiteral("cache prefetch images"));
       OptionsPageBuilder::bindEnabled(autoLoadImages_, {highQualityImageScaling_, preloadNewspaperPages_});
+      ImageBlock::addOption(b); // JP: 画像を読み込まないドメイン
 
       b.row([this](OptionsRowBuilder &r) {
         const QString zoomLabel = OptionsDialog::tr("Default article zoom:");

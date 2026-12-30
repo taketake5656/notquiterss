@@ -85,6 +85,12 @@ bool request(int feedId, const QString &url)
   }, Qt::QueuedConnection);
 }
 
+bool loadImage(const QUrl &url, bool challenged, QObject *owner, std::function<void(const QByteArray &)> done)
+{
+  auto *instance = fetcher.load();
+  return instance && instance->loadImage(url, challenged, owner, std::move(done));
+}
+
 QString blockedMessage(const QString &provider)
 {
   return text(QT_TRANSLATE_NOOP("BrowserFeeds",

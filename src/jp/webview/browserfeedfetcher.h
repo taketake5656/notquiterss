@@ -6,9 +6,11 @@
 #include <QHash>
 #include <QMutex>
 #include <QObject>
+#include <QPointer>
 #include <QQueue>
 #include <QSet>
 #include <QTimer>
+#include <QUrl>
 
 #include <functional>
 
@@ -35,6 +37,11 @@ public:
   void prefetch(int feedId, const QString &url, const QByteArray &data, const QString &codecName);
   // 同じサイトのフィードの停止を解く
   void verified(const QString &url);
+  // 認証用ブラウザを使うフィードと同じサイトの画像を読み込む。引き受けたらtrueを返し、
+  // ownerが残っていればdoneを1回呼ぶ。失敗したときは空の本文を渡す。
+  // challengedは、通常の取得が確認画面で止められたという知らせ
+  bool loadImage(const QUrl &url, bool challenged, QObject *owner,
+                 std::function<void(const QByteArray &)> done);
   void cancelAll();
   void closeBrowser();
   void shutdown();
@@ -47,19 +54,31 @@ signals:
   void stageChanged(int feedId, const QString &stage);
 
 private:
-  struct Job { int feedId = 0; QString url; };
+  struct Job {
+    int feedId = 0;
+    QString url;
+    QPointer<QObject> owner;                       // 画像を待っている側
+    std::function<void(const QByteArray &)> done;  // 画像のときだけ入る
+  };
   struct Body { QString url; QByteArray data; QString codecName; };
 
   void next();
   void finish(int result, const QString &error = {}, const QByteArray &data = {},
               const QString &codecName = {});
   void received(const WebViewResponse &response);
+  void receivedImage(const WebViewResponse &response);
+  void cancelImages();
+  static bool contains(const QList<QUrl> &sites, const QUrl &url);
+  static void removeSite(QList<QUrl> &sites, const QUrl &url);
   void removeProfile(int attemptsLeft, std::function<void(bool)> done);
 
   mutable QMutex mutex_;
   QHash<int, QString> modes_;         // mutex_で保護。フィードIDとURL
 
   QQueue<Job> queue_;
+  QQueue<Job> images_;                // 記事を開いて待っているので、フィードより先に読み込む
+  QList<QUrl> imageSites_;            // 通常の取得では画像を読み込めないサイト
+  QList<QUrl> blockedImageSites_;     // 画像でも確認画面が出たサイト。認証されるまで接続しない
   Job current_;
   bool busy_ = false;
   bool closed_ = false;

@@ -115,6 +115,8 @@ private:
           if (done_) return;
           body_ = data;
           finishImage(target);
+          if (!data.isEmpty() && error() != NoError)
+            qWarning().noquote() << "Article image not loaded:" << errorString() << ArticleImages::describeUrl(target);
         })) return false;
     browser_ = true;
     if (pending_) { pending_->deleteLater(); pending_ = nullptr; }

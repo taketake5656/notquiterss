@@ -22,10 +22,18 @@ constexpr int Cancelled = -7;
 constexpr int TimeoutMs = 60 * 1000;
 constexpr int ChallengeWaitMs = 30 * 1000;
 constexpr int ImageTimeoutMs = 20 * 1000;
+constexpr int ImageRetryMs = 5 * 60 * 1000;
 constexpr int IdleMs = 60 * 1000;
 constexpr int MinimumIntervalSeconds = 30 * 60;
 const QString ModeName = QStringLiteral("jp.fetchMode");
 const QString WebViewMode = QStringLiteral("webview");
+
+// 画像が出ない原因を後で調べるための記録。URLの問い合わせ部分は残さない
+void logImageFailure(const QString &url, const QString &reason)
+{
+  qWarning().noquote() << "Article image not loaded:" << reason
+                       << QUrl(url).toString(QUrl::RemoveQuery | QUrl::RemoveFragment | QUrl::RemoveUserInfo);
+}
 }
 
 BrowserFeedFetcher::BrowserFeedFetcher(QObject *parent)
@@ -127,6 +135,7 @@ void BrowserFeedFetcher::prefetch(int feedId, const QString &url, const QByteArr
 void BrowserFeedFetcher::verified(const QString &url)
 {
   removeSite(blockedImageSites_, QUrl(url));
+  removeSite(notifiedImageSites_, QUrl(url));
   for (auto it = blocked_.begin(); it != blocked_.end();) {
     if (FeedBody::sameSite(QUrl(it.value()), QUrl(url))) it = blocked_.erase(it);
     else ++it;
@@ -171,6 +180,7 @@ void BrowserFeedFetcher::next()
     job = images_.dequeue();
     if (!job.owner) job = {}; // 別の記事に移った
     else if (contains(blockedImageSites_, QUrl(job.url))) {
+      logImageFailure(job.url, QStringLiteral("waiting to retry after verification timeout"));
       job.done({});
       job = {};
     }
@@ -246,8 +256,13 @@ void BrowserFeedFetcher::requireVerification()
   if (current_.done) {
     session_->stop();
     const QUrl site(current_.url);
-    if (!contains(blockedImageSites_, site)) blockedImageSites_.append(site);
-    finish(RequestFeed::BrowserVerification);
+    if (!contains(blockedImageSites_, site)) {
+      blockedImageSites_.append(site);
+      // 一時的な不調のこともあるので、しばらくしたらまた読み込めるようにする
+      QTimer::singleShot(ImageRetryMs, this, [this, site] { removeSite(blockedImageSites_, site); });
+      notifyImageSite(site);
+    }
+    finish(RequestFeed::BrowserVerification, QStringLiteral("verification timeout"));
     return;
   }
   session_->stop();
@@ -262,14 +277,35 @@ void BrowserFeedFetcher::requireVerification()
   if (first) emit verificationNeeded(job.feedId, job.url);
 }
 
+void BrowserFeedFetcher::notifyImageSite(const QUrl &site)
+{
+  // 5分ごとの再試行のたびには知らせない。認証か読み込みが成功するまで1回だけにする
+  if (contains(notifiedImageSites_, site)) return;
+  int feedId = 0;
+  QString feed;
+  {
+    QMutexLocker lock(&mutex_);
+    for (auto it = modes_.cbegin(); it != modes_.cend(); ++it) {
+      if (!FeedBody::sameSite(QUrl(it.value()), site)) continue;
+      feedId = it.key();
+      feed = it.value();
+      break;
+    }
+  }
+  if (!feedId) return;
+  notifiedImageSites_.append(site);
+  emit verificationNeeded(feedId, feed);
+}
+
 void BrowserFeedFetcher::receivedImage(const WebViewResponse &response)
 {
   if (response.challenge) {
     waitForChallenge();
   } else if (response.status == 200 && !response.tooLarge) {
+    removeSite(notifiedImageSites_, QUrl(current_.url));
     finish(0, {}, response.body);
   } else {
-    finish(-1);
+    finish(-1, response.tooLarge ? QStringLiteral("too large") : QStringLiteral("HTTP %1").arg(response.status));
   }
 }
 
@@ -281,6 +317,7 @@ void BrowserFeedFetcher::finish(int result, const QString &error, const QByteArr
   timeout_.stop();
   const Job job = std::exchange(current_, {});
   if (job.done) {
+    if (result != 0 && result != Cancelled) logImageFailure(job.url, error);
     if (job.owner) job.done(data);
   } else {
     if (result == 0) removeSite(blockedImageSites_, QUrl(job.url));
@@ -351,6 +388,7 @@ void BrowserFeedFetcher::clearData(std::function<void(bool)> done)
   lastSuccess_.clear();
   blocked_.clear();
   blockedImageSites_.clear();
+  notifiedImageSites_.clear();
   removeProfile(20, std::move(done));
 }
 

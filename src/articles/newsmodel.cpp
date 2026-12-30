@@ -55,6 +55,8 @@ void NewsModel::setTable(const QString &tableName)
 
 QVariant NewsModel::data(const QModelIndex &index, int role) const
 {
+  // JP: 一覧に出していない重複の数
+  if (role == DuplicateGroups::CountRole) return duplicates_.count(dataField(index.row(), "id").toInt());
   if (index.row() > (view_->verticalScrollBar()->value() + view_->verticalScrollBar()->pageStep()))
     return QSqlTableModel::data(index, role);
 
@@ -270,6 +272,9 @@ QVariant NewsModel::data(const QModelIndex &index, int role) const
     const QModelIndex &start, int role, const QVariant &value, int hits,
     Qt::MatchFlags flags) const
 {
+  // JP: 一覧に出していない重複は、代表の行を探す
+  if (start.column() == fieldIndex("id"))
+    return QSqlTableModel::match(start, role, duplicates_.representative(value.toInt()), hits, flags);
   return QSqlTableModel::match(start, role, value, hits, flags);
 }
 
@@ -359,7 +364,10 @@ QString NewsModel::selectStatement() const
   QString query = QStringLiteral("SELECT ") + columns.join(QLatin1String(", ")) +
                   QStringLiteral(" FROM ") + escapedTable;
   if (!filter().isEmpty())
-    query += QStringLiteral(" WHERE ") + filter();
+    query += QStringLiteral(" WHERE (") + filter() + QLatin1Char(')'); // JP: 括弧を足し、次の条件と混ざらないようにする
+  // JP: 重複は代表だけを出す
+  if (!duplicates_.exclusion().isEmpty())
+    query += (filter().isEmpty() ? QStringLiteral(" WHERE ") : QStringLiteral(" AND ")) + duplicates_.exclusion();
   const QString order = orderByClause();
   if (!order.isEmpty())
     query += QLatin1Char(' ') + order;
@@ -390,6 +398,7 @@ QString NewsModel::orderByClause() const
 
 bool NewsModel::select()
 {
+  duplicates_.refresh(database(), filter(), dataField(view_->currentIndex().row(), "id").toInt()); // JP:
   const bool selected = QSqlTableModel::select();
   if (selected) {
     // A partially fetched result holds an active SQLite read snapshot/lock:

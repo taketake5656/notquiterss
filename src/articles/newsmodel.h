@@ -23,6 +23,8 @@
 #include <QtSql>
 #include <optional>
 
+#include "jp/duplicates/duplicategroups.h" // JP:
+
 class NewsModel : public QSqlTableModel
 {
   Q_OBJECT
@@ -49,6 +51,7 @@ public:
   bool simplifiedDateTime_;
   QVariant newNewsTextColor_;
   QVariant unreadNewsTextColor_;
+  DuplicateGroups duplicates_; // JP: 重複記事のまとめ
 
 protected:
   virtual QString selectStatement() const;

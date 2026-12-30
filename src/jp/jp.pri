@@ -3,6 +3,10 @@ HEADERS += \
     $$PWD/articlestyle.h \
     $$PWD/articlestyleoption.h \
     $$PWD/articlestyler.h \
+    $$PWD/duplicates/duplicategroups.h \
+    $$PWD/duplicates/duplicatelist.h \
+    $$PWD/duplicates/duplicatenews.h \
+    $$PWD/duplicates/duplicateoption.h \
     $$PWD/exstore.h \
     $$PWD/imageblock.h \
     $$PWD/imagehosts.h \
@@ -17,6 +21,10 @@ HEADERS += \
 SOURCES += \
     $$PWD/articlestyle.cpp \
     $$PWD/articlestyleoption.cpp \
+    $$PWD/duplicates/duplicategroups.cpp \
+    $$PWD/duplicates/duplicatelist.cpp \
+    $$PWD/duplicates/duplicatenews.cpp \
+    $$PWD/duplicates/duplicateoption.cpp \
     $$PWD/exstore.cpp \
     $$PWD/imageblock.cpp \
     $$PWD/imagehosts.cpp \

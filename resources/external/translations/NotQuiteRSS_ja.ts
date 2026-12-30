@@ -1189,6 +1189,41 @@ Expired cookies skipped: %1.</source>
     </message>
 </context>
 <context>
+    <name>DuplicateNews</name>
+    <message>
+        <source>+%1 more</source>
+        <translation>他%1件</translation>
+    </message>
+    <message>
+        <source>Group &amp;Duplicate Articles</source>
+        <translation>重複したニュースをまとめる(&amp;D)</translation>
+    </message>
+    <message>
+        <source>Show Duplicate Articles</source>
+        <translation>重複したニュースを表示</translation>
+    </message>
+    <message>
+        <source>Group duplicate articles into one row</source>
+        <translation>重複したニュースを1行にまとめる</translation>
+    </message>
+    <message>
+        <source>Articles with the same link are grouped within the open list. No articles are deleted.</source>
+        <translation>開いている一覧の中で、リンクが同じニュースをまとめます。ニュースは削除しません。</translation>
+    </message>
+    <message>
+        <source>Also group articles with the same title published within 72 hours</source>
+        <translation>72時間以内に公開された同じ題名のニュースもまとめる</translation>
+    </message>
+    <message>
+        <source>Mark duplicates as read together</source>
+        <translation>重複したニュースをまとめて既読にする</translation>
+    </message>
+    <message>
+        <source>New articles with the same link as an article you have read are also marked as read.</source>
+        <translation>既読のニュースと同じリンクのニュースが後から届いたときも、既読にします。</translation>
+    </message>
+</context>
+<context>
     <name>FeedBulkSettings</name>
     <message>
         <source>A selected feed no longer exists. No changes were applied.</source>

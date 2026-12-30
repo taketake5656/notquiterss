@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "common/tooltip.h"
+#include "jp/duplicates/duplicateoption.h" // JP:
 #include "feedssettingspage.h"
 #include "widgets/appicon.h"
 #include "widgets/databaseui.h"
@@ -110,6 +111,7 @@ FeedsSettingsPage::FeedsSettingsPage(QSqlDatabase db,
 
       b.check(markIdenticalNewsRead_, OptionsDialog::tr("Automatically mark identical news as read"), QString(),
               QStringLiteral("duplicate dedup crosspost"));
+      DuplicateOption::addOption(b); // JP: 重複記事のまとめ
       b.spacing(15);
 
       b.group(avoidedOldNewsDateOn_, OptionsDialog::tr("Do not add articles published before this date to the database:"),

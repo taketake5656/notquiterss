@@ -464,7 +464,7 @@ void MainWindow::slotRecountCategoryCounts(CategoryCounts counts)
   if (widget && (widget->type_ > NewsTabWidget::TabTypeFeed) && (widget->type_ < NewsTabWidget::TabTypeDownloads)
       && categoriesTree_->currentIndex().isValid()) {
     int unreadCount = widget->getUnreadCount(categoriesTree_->currentItem()->text(4));
-    int allCount = widget->newsModel_->rowCount();
+    int allCount = widget->newsModel_->rowCount() + widget->newsModel_->duplicates_.hiddenCount(); // JP: まとめた記事も数える
     setStatusCounts(unreadCount, allCount);
   }
 }
@@ -1475,7 +1475,7 @@ void MainWindow::slotCategoriesClicked(QTreeWidgetItem *item, int, bool createTa
   }
 
   const int unreadCount = currentNewsTab->getUnreadCount(item->text(4));
-  int allCount = currentNewsTab->newsModel_->rowCount();
+  int allCount = currentNewsTab->newsModel_->rowCount() + currentNewsTab->newsModel_->duplicates_.hiddenCount(); // JP:
   setStatusCounts(unreadCount, allCount);
 
   statusBarController_->setCountsVisible(

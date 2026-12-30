@@ -51,6 +51,8 @@ def stage(dest, deps, qt_version):
     bsd = (dest / 'qtsingleapplication/BSD-3-Clause.txt').read_text(encoding='utf-8')
     if '<owner>' in bsd or '<year>' in bsd:
         raise ValueError('Unfilled QtSingleApplication copyright notice')
+    # JP: 認証用ブラウザのローダ
+    copy_notice(ROOT / '3rdparty/webview2/LICENSE.txt', dest / 'webview2/LICENSE.txt')
     # Keep standalone upstream notices even when a package manager only
     # provides a reference to a system-wide license directory.
     copy_notice(LICENSES / 'libxml2-Copyright', dest / 'libxml2/Copyright')

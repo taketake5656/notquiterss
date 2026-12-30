@@ -26,6 +26,7 @@
 #include "network/credentialscope.h"
 #include "app/mainapplication.h"
 #include "app/globals.h"
+#include "jp/webview/browserfeeds.h"
 
 #include <QDebug>
 #include <QtSql>
@@ -119,6 +120,14 @@ void RequestFeed::requestTrackedUrl(int id, QString urlString, QDateTime date,
                                    QString userInfo, QString identity)
 {
   if (queue_->isShuttingDown()) return;
+
+  // JP: 認証用ブラウザで取得するフィードは、通常の取得枠を使わない
+  if (BrowserFeeds::request(id, urlString)) {
+    emit setStatusFeed(id, "1 Update");
+    if (!identity.isEmpty())
+      emit requestStarted(id, identity, QDateTime::currentDateTimeUtc());
+    return;
+  }
 
   if (!queue_->networkManager()) {
     NetworkManager *nm = queue_->ensureNetworkManager();
@@ -290,7 +299,10 @@ void RequestFeed::finished(QNetworkReply *reply)
     } else if (!challengeKey.isEmpty()) {
       // Finish once. Never pass challenge markup or tokens to feed parsing.
       const bool known = challengeKey == "Cloudflare" || challengeKey == "Anubis";
-      const QString diagnostic = known
+      // JP: 認証用ブラウザを使える環境では、その使い方を案内する
+      const QString diagnostic = known && BrowserFeeds::available()
+          ? BrowserFeeds::blockedMessage(challengeKey)
+          : known
           ? tr("%1 is blocking access to this feed.\n\n"
                "This website requires browser verification before allowing access. "
                "%2 cannot complete this verification because it does not include "

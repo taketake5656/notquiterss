@@ -290,6 +290,7 @@ public slots:
   void setFeedProgressStage(int feedId, QString stage);
   void finishFeedProgress(int feedId);
   void showMessageStatusBar(QString message, int timeout = 0);
+  void showVerificationNotice(const QString &title, const QString &message); // JP: 再認証のお知らせ
   void slotCountsStatusBar(int unreadCount, int allCount);
   void slotPlaySound(const QString &path);
   void slotAddColorList(int id, const QString &color);

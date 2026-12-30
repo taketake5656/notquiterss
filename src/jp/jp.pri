@@ -1,3 +1,27 @@
 # 日本語版フォークの独自ソース
-HEADERS += $$PWD/jpdefaults.h
-SOURCES += $$PWD/jpdefaults.cpp
+HEADERS += \
+    $$PWD/exstore.h \
+    $$PWD/jpdefaults.h \
+    $$PWD/webview/browserfeedfetcher.h \
+    $$PWD/webview/browserfeeds.h \
+    $$PWD/webview/feedbody.h \
+    $$PWD/webview/verificationdialog.h \
+    $$PWD/webview/webviewsession.h
+SOURCES += \
+    $$PWD/exstore.cpp \
+    $$PWD/jpdefaults.cpp \
+    $$PWD/webview/browserfeedfetcher.cpp \
+    $$PWD/webview/browserfeeds.cpp \
+    $$PWD/webview/feedbody.cpp \
+    $$PWD/webview/verificationdialog.cpp \
+    $$PWD/webview/webviewsession.cpp
+
+# 認証用ブラウザ（WebView2）。ローダのDLLは実行時に読み込む
+win32-g++:contains(QT_ARCH, x86_64) {
+  WEBVIEW2_DIR = $$clean_path($$PWD/../../3rdparty/webview2)
+  DEFINES += JP_WEBVIEW2
+  LIBS += -luuid
+  # SDKのヘッダの警告は対象外にする
+  QMAKE_CXXFLAGS += -isystem $$shell_quote($$WEBVIEW2_DIR)
+  QMAKE_POST_LINK += $$QMAKE_COPY $$shell_quote($$shell_path($$WEBVIEW2_DIR/WebView2Loader.dll)) $$shell_quote($$shell_path($$DESTDIR/WebView2Loader.dll))
+}

@@ -37,6 +37,7 @@
 #include "feeds/opml/opmlinput.h"
 #include "projectmetadata.h"
 #include "preferences/settings.h"
+#include "jp/webview/browserfeeds.h"
 #include "statusbarcontroller.h"
 #include "trayiconcontroller.h"
 #include "feeds/update/feeddate.h"
@@ -796,6 +797,14 @@ void MainWindow::showMessageStatusBar(QString message, int timeout)
 {
   statusBarController_->showMessage(message, timeout);
 }
+
+// JP: 認証用ブラウザの再認証のお知らせ
+void MainWindow::showVerificationNotice(const QString &title, const QString &message)
+{
+  if (mainApp->isClosing()) return;
+  showMessageStatusBar(message, 15000);
+  if (canUseTray()) trayIconController_->showMessage(title, message);
+}
 void MainWindow::slotCountsStatusBar(int unreadCount, int allCount)
 {
   setStatusCounts(unreadCount, allCount);
@@ -1071,6 +1080,11 @@ void MainWindow::showContextMenuFeed(const QPoint &pos)
       menu.addSeparator();
       menu.addAction(updateFeedAct_);
       menu.addSeparator();
+      // JP: 確認画面のあるフィード用
+      const QModelIndex feed = feedsProxyModel_->mapToSource(index);
+      if (!feedsModel_->isFolder(feed))
+        BrowserFeeds::addMenuAction(&menu, this, feedsModel_->idByIndex(feed),
+                                    feedsModel_->dataField(feed, "xmlUrl").toString());
       menu.addAction(markFeedRead_);
       menu.addSeparator();
       menu.addAction(deleteFeedAct_);

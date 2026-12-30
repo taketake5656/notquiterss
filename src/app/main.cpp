@@ -18,8 +18,6 @@
 * ============================================================ */
 #include "globals.h"
 #include "mainapplication.h"
-#include "jp/jpdefaults.h" // JP:
-#include <memory>
 #include "common/logfile.h"
 #include "commandline.h"
 #include "projectmetadata.h"
@@ -101,10 +99,7 @@ int main(int argc, char **argv)
 #endif
 #endif
 
-  // JP: 文字の描き方をQuiteRSSに合わせる
-  auto gdiFonts = std::make_unique<JpDefaults::GdiFontScope>();
   MainApplication app(argc, argv);
-  gdiFonts.reset();
 
   if (app.isClosing())
     return app.startupExitCode();

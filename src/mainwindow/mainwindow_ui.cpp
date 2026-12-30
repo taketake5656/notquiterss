@@ -436,6 +436,7 @@ const MainWindow::UiBindings::ActionSpec MainWindow::UiBindings::kActions[] = {
   { &MainWindow::deleteFeedAct_,              "deleteFeedAct",            ":/icons/item-delete",                AddToWindow,                       QT_TR_NOOP("&Delete..."),                                          QT_TR_NOOP("Delete Selected Feed") },
   { &MainWindow::importFeedsAct_,             "importFeedsAct",           ":/icons/feed-import",                AddToWindow,                       QT_TR_NOOP("&Import Feeds..."),                                    QT_TR_NOOP("Import Feeds from OPML File") },
   { &MainWindow::exportFeedsAct_,             "exportFeedsAct",           ":/icons/feed-export",                AddToWindow,                       QT_TR_NOOP("&Export Feeds..."),                                    QT_TR_NOOP("Export Feeds to OPML File") },
+  { &MainWindow::migrateQuiteRssAct_,        nullptr,                    nullptr,                              NoFlags,                           QT_TR_NOOP("Migrate from QuiteRSS..."),                            nullptr }, // JP:
   { &MainWindow::createBackupAct_,            "createBackupAct",          ":/icons/backup",                     AddToWindow,                       QT_TR_NOOP("&Create Backup..."),                                   nullptr },
   { &MainWindow::showMenuBarAct_,             nullptr,                    nullptr,                              Checkable,                         QT_TR_NOOP("S&how Menu Bar"),                                      nullptr },
   { &MainWindow::exitAct_,                    "exitAct",                  nullptr,                              AddToWindow,                       QT_TR_NOOP("E&xit"),                                               nullptr },
@@ -785,6 +786,7 @@ void MainWindow::createActions()
     { &MainWindow::deleteFeedAct_,            &MainWindow::deleteItemFeedsTree },
     { &MainWindow::importFeedsAct_,           &MainWindow::slotImportFeeds },
     { &MainWindow::exportFeedsAct_,           &MainWindow::slotExportFeeds },
+    { &MainWindow::migrateQuiteRssAct_,       &MainWindow::migrateFromQuiteRss }, // JP:
     { &MainWindow::createBackupAct_,          &MainWindow::createBackup },
     { &MainWindow::showMenuBarAct_,           &MainWindow::showMenuBar },
     { &MainWindow::exitAct_,                  &MainWindow::quitApp },
@@ -899,6 +901,7 @@ void MainWindow::createMenu()
   fileMenu_->addSeparator();
   fileMenu_->addAction(importFeedsAct_);
   fileMenu_->addAction(exportFeedsAct_);
+  fileMenu_->addAction(migrateQuiteRssAct_); // JP:
   fileMenu_->addSeparator();
   fileMenu_->addAction(createBackupAct_);
   fileMenu_->addSeparator();
@@ -1092,6 +1095,7 @@ void MainWindow::createMenu()
   mainMenu_->addSeparator();
   mainMenu_->addAction(importFeedsAct_);
   mainMenu_->addAction(exportFeedsAct_);
+  mainMenu_->addAction(migrateQuiteRssAct_); // JP:
   mainMenu_->addSeparator();
   mainMenu_->addAction(createBackupAct_);
   mainMenu_->addSeparator();

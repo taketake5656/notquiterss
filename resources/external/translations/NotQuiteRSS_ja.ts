@@ -2744,6 +2744,10 @@ Do you want to replace it?</source>
         <translation>フィードを OPML にエクスポートします</translation>
     </message>
     <message>
+        <source>Migrate from QuiteRSS...</source>
+        <translation>QuiteRSSから移行...</translation>
+    </message>
+    <message>
         <source>&amp;Create Backup...</source>
         <translation>バックアップの作成(&amp;C)...</translation>
     </message>
@@ -3340,6 +3344,155 @@ Details:
     <message>
         <source>Descending</source>
         <translation>降順</translation>
+    </message>
+</context>
+<context>
+    <name>MigrationDialog</name>
+    <message>
+        <source>Feeds</source>
+        <translation>フィード</translation>
+    </message>
+    <message>
+        <source>Folders</source>
+        <translation>フォルダ</translation>
+    </message>
+    <message>
+        <source>Articles</source>
+        <translation>ニュース</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>未読</translation>
+    </message>
+    <message>
+        <source>Starred</source>
+        <translation>スター付き</translation>
+    </message>
+    <message>
+        <source>Labels</source>
+        <translation>ラベル</translation>
+    </message>
+    <message>
+        <source>Filters</source>
+        <translation>フィルタ</translation>
+    </message>
+    <message>
+        <source>Migrate from QuiteRSS</source>
+        <translation>QuiteRSSから移行</translation>
+    </message>
+    <message>
+        <source>Select the folder that contains the QuiteRSS database (feeds.db). Close QuiteRSS first. The original files are only read.</source>
+        <translation>QuiteRSSのデータベース（feeds.db）があるフォルダを選んでください。先にQuiteRSSを終了してください。元のファイルは読み取るだけで、変更しません。</translation>
+    </message>
+    <message>
+        <source>Browse...</source>
+        <translation>参照...</translation>
+    </message>
+    <message>
+        <source>Check</source>
+        <translation>確認</translation>
+    </message>
+    <message>
+        <source>Migrate settings too</source>
+        <translation>設定も移行する</translation>
+    </message>
+    <message>
+        <source>Migrate</source>
+        <translation>移行</translation>
+    </message>
+    <message>
+        <source>Select the QuiteRSS folder</source>
+        <translation>QuiteRSSのフォルダを選択</translation>
+    </message>
+    <message>
+        <source>QuiteRSS is running. Close it, then click Check again.</source>
+        <translation>QuiteRSSが起動しています。終了してから、もう一度「確認」を押してください。</translation>
+    </message>
+    <message>
+        <source>Copying and checking the QuiteRSS database...</source>
+        <translation>QuiteRSSのデータベースをコピーして調べています...</translation>
+    </message>
+    <message>
+        <source>The QuiteRSS database cannot be used.</source>
+        <translation>QuiteRSSのデータベースを使用できません。</translation>
+    </message>
+    <message>
+        <source>You can still migrate the feeds: export them to an OPML file in QuiteRSS, then use File - Import Feeds in this application.</source>
+        <translation>フィードだけなら移行できます。QuiteRSSでフィードをOPMLファイルにエクスポートし、このアプリの「ファイル」-「フィードのインポート」で読み込んでください。</translation>
+    </message>
+    <message>
+        <source>The QuiteRSS settings file was not found. Only the database will be migrated.</source>
+        <translation>QuiteRSSの設定ファイルが見つかりません。データベースだけを移行します。</translation>
+    </message>
+    <message>
+        <source>Settings to migrate: %1 (not migrated: %2)</source>
+        <translation>移行する設定: %1 件（移行しない設定: %2 件）</translation>
+    </message>
+    <message>
+        <source>Saved passwords (%1) are not migrated.</source>
+        <translation>保存済みのパスワード（%1 件）は移行しません。</translation>
+    </message>
+    <message>
+        <source>All feeds and articles in this application will be replaced. A backup is created first.</source>
+        <translation>このアプリの今のフィードとニュースは、すべて置き換わります。先にバックアップを作成します。</translation>
+    </message>
+    <message>
+        <source>All feeds and articles in this application will be replaced with the QuiteRSS data. Continue?</source>
+        <translation>このアプリの今のフィードとニュースを、すべてQuiteRSSのデータに置き換えます。続けますか？</translation>
+    </message>
+    <message>
+        <source>Creating a backup...</source>
+        <translation>バックアップを作成しています...</translation>
+    </message>
+    <message>
+        <source>Preparing the database...</source>
+        <translation>データベースを準備しています...</translation>
+    </message>
+    <message>
+        <source>The migration was not performed. Your current data is unchanged.
+
+%1</source>
+        <translation>移行は行われませんでした。今のデータは変わっていません。
+
+%1</translation>
+    </message>
+    <message>
+        <source>The data is ready. Exit the application and start it again to complete the migration.
+
+Backup of the current data:
+%1</source>
+        <translation>データの準備ができました。アプリを終了して、もう一度起動すると移行が完了します。
+
+今のデータのバックアップ:
+%1</translation>
+    </message>
+    <message>
+        <source>Exit Now</source>
+        <translation>今すぐ終了</translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation>後で</translation>
+    </message>
+    <message>
+        <source>A migration is already waiting for the next start. Cancel it?</source>
+        <translation>次の起動で行う移行が、すでに予約されています。取り消しますか？</translation>
+    </message>
+    <message>
+        <source>Could not cancel the migration.</source>
+        <translation>移行を取り消せませんでした。</translation>
+    </message>
+    <message>
+        <source>The migration is complete. The counts match the QuiteRSS data.</source>
+        <translation>移行が完了しました。件数はQuiteRSSのデータと一致しています。</translation>
+    </message>
+    <message>
+        <source>The database was replaced, but the counts do not match the QuiteRSS data.</source>
+        <translation>データベースを入れ替えましたが、件数がQuiteRSSのデータと一致しません。</translation>
+    </message>
+    <message>
+        <source>Migrated settings: %1</source>
+        <translation>移行した設定: %1 件</translation>
     </message>
 </context>
 <context>
@@ -5171,6 +5324,49 @@ The default minimum of TLS 1.2 already allows TLS 1.3 and newer versions when av
     <message>
         <source>&amp;Next &gt;</source>
         <translation>次へ(&amp;N) &gt;</translation>
+    </message>
+</context>
+<context>
+    <name>QuiteRssMigration</name>
+    <message>
+        <source>Cannot copy %1: %2</source>
+        <translation>%1 をコピーできません: %2</translation>
+    </message>
+    <message>
+        <source>The folder does not contain a QuiteRSS database (feeds.db).</source>
+        <translation>このフォルダには、QuiteRSSのデータベース（feeds.db）がありません。</translation>
+    </message>
+    <message>
+        <source>There is not enough free disk space to copy the QuiteRSS database.</source>
+        <translation>QuiteRSSのデータベースをコピーするための、ディスクの空き容量が足りません。</translation>
+    </message>
+    <message>
+        <source>The QuiteRSS database changed while it was being copied. Close QuiteRSS and try again.</source>
+        <translation>コピーの途中でQuiteRSSのデータベースが変わりました。QuiteRSSを終了して、もう一度試してください。</translation>
+    </message>
+    <message>
+        <source>The QuiteRSS database is damaged: %1</source>
+        <translation>QuiteRSSのデータベースが壊れています: %1</translation>
+    </message>
+    <message>
+        <source>The QuiteRSS data has changed since it was checked. Check it again.</source>
+        <translation>確認した後にQuiteRSSのデータが変わりました。もう一度「確認」を押してください。</translation>
+    </message>
+    <message>
+        <source>Another database replacement is already waiting: %1</source>
+        <translation>別のデータベースの入れ替えが、すでに予約されています: %1</translation>
+    </message>
+    <message>
+        <source>The prepared database does not match the QuiteRSS database.</source>
+        <translation>準備したデータベースが、QuiteRSSのデータベースと一致しません。</translation>
+    </message>
+    <message>
+        <source>Cannot write %1.</source>
+        <translation>%1 に書き込めません。</translation>
+    </message>
+    <message>
+        <source>The prepared database is missing or damaged.</source>
+        <translation>準備したデータベースがないか、壊れています。</translation>
     </message>
 </context>
 <context>

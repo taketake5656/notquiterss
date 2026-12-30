@@ -37,6 +37,7 @@
 #include "feeds/opml/opmlinput.h"
 #include "projectmetadata.h"
 #include "preferences/settings.h"
+#include "jp/migration/migrationdialog.h" // JP:
 #include "jp/webview/browserfeeds.h"
 #include "statusbarcontroller.h"
 #include "trayiconcontroller.h"
@@ -253,6 +254,15 @@ void MainWindow::slotImportFeeds()
   }
   isStartImportFeed_ = true;
   emit signalImportFeeds(xmlData, upgradeHttp);
+}
+
+// JP: QuiteRSSのデータの移行
+void MainWindow::migrateFromQuiteRss()
+{
+  if (!MigrationDialog::confirmReplacingScheduled(this) || mainApp->isClosing()) return;
+  MigrationDialog dialog(this);
+  dialog.exec();
+  if (dialog.exitRequested()) QTimer::singleShot(0, this, &MainWindow::quitApp);
 }
 
 void MainWindow::slotImportFinished(bool updatesQueued)

@@ -278,6 +278,7 @@ public slots:
   void addFolder();
   void deleteItemFeedsTree();
   void slotImportFeeds();
+  void migrateFromQuiteRss(); // JP:
   void slotImportFinished(bool updatesQueued);
   void slotExportFeeds();
   void slotFeedClicked(QModelIndex index);
@@ -607,6 +608,7 @@ private:
   QAction *deleteFeedAct_;
   QAction *importFeedsAct_;
   QAction *exportFeedsAct_;
+  QAction *migrateQuiteRssAct_; // JP:
   QAction *mainToolbarToggle_;
   QAction *feedsToolbarToggle_;
   QAction *toolBarLockAct_;

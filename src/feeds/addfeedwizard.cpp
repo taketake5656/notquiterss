@@ -445,7 +445,8 @@ void AddFeedWizard::failed(const QString &message)
   warningWidget_->setVisible(true);
   // JP: 長いエラーが途中で切れないよう、レイアウトの確定後に不足分だけ高さを広げる
   QTimer::singleShot(0, this, [this] {
-    const int missing = textWarning->heightForWidth(textWarning->width()) - textWarning->height();
+    const QWidget *urlPage = page(0);
+    const int missing = urlPage->layout()->totalHeightForWidth(urlPage->width()) - urlPage->height();
     if (missing > 0) resize(width(), height() + missing);
   });
 }

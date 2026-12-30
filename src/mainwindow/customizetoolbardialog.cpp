@@ -373,5 +373,8 @@ void CustomizeToolbarDialog::defaultShortcut()
   }
 
   styleBox_->setCurrentIndex(3);
-  iconSizeBox_->setValue(AppSettings::defaultToolBarIconSize);
+  // JP: 既定のサイズはツールバーごとに異なる
+  iconSizeBox_->setValue(toolbar_->objectName() == "ToolBar_General"
+                             ? AppSettings::defaultToolBarIconSize
+                             : AppSettings::defaultSmallToolBarIconSize);
 }

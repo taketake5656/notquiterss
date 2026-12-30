@@ -216,6 +216,6 @@ const Setting<QString> newsToolBar = {
                  "newsFilter,Separator,deleteNewsAct")
 };
 const Setting<int> toolBarIconSize = {"Settings/toolBarIconSizePx", defaultToolBarIconSize};
-const Setting<int> feedsToolBarIconSize = {"Settings/feedsToolBarIconSizePx", defaultToolBarIconSize};
-const Setting<int> newsToolBarIconSize = {"Settings/newsToolBarIconSizePx", defaultToolBarIconSize};
+const Setting<int> feedsToolBarIconSize = {"Settings/feedsToolBarIconSizePx", defaultSmallToolBarIconSize};
+const Setting<int> newsToolBarIconSize = {"Settings/newsToolBarIconSizePx", defaultSmallToolBarIconSize};
 } // namespace AppSettings

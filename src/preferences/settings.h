@@ -95,6 +95,7 @@ extern const Setting<QString> newsToolBar;
 inline constexpr int minToolBarIconSize = 16;
 inline constexpr int maxToolBarIconSize = 64;
 inline constexpr int defaultToolBarIconSize = 24;
+inline constexpr int defaultSmallToolBarIconSize = 16; // JP: フィードとニュースのツールバー
 extern const Setting<int> toolBarIconSize;
 extern const Setting<int> feedsToolBarIconSize;
 extern const Setting<int> newsToolBarIconSize;

@@ -23,6 +23,7 @@ struct FeedOptions {
 };
 FeedOptions feedOptions(const QSqlDatabase &db, int feedId);
 bool saveFeedOptions(QSqlDatabase db, int feedId, const FeedOptions &options, QString *error = nullptr);
+// 抜粋に戻すと、保存した全文を消す。記事ごとに全文を選んだものは残す
 // 複数のフィードの表示だけを切り替える。取得時期と本文の位置は変えない
 bool setFeedsFull(QSqlDatabase db, const QList<int> &feedIds, bool full, QString *error = nullptr);
 
@@ -32,9 +33,9 @@ struct ArticleState {
   bool stored = false; // 全文を保存済みか
 };
 ArticleState articleState(const QSqlDatabase &db, int newsId);
-// この記事だけの選択。フィードの設定と同じなら、選択を残さない
+// この記事だけの選択。フィードの設定と同じなら、選択を残さない。抜粋に戻すと、保存した全文を消す
 bool setArticleFull(QSqlDatabase db, int newsId, bool full);
-// 取得中に削除された記事には保存しない
+// 取得中に削除された記事と、抜粋に戻した記事には保存しない
 bool saveText(QSqlDatabase db, int newsId, const QString &html);
 
 // 記事のURLを決めるための、フィードのURLと本文の位置
@@ -58,7 +59,7 @@ void apply(const QSqlDatabase &db, QHash<int, QString> &bodies);
 // 本文の下に出す説明。空なら消す。保存はしない。GUIスレッドだけで使う
 void setNote(int newsId, const QString &text);
 
-// 削除された記事の全文と選択を消す
+// 削除された記事の全文と選択、抜粋で表示する記事の全文を消す
 bool removeOrphans(QSqlQuery &query);
 // cutoffより古い記事の全文だけを消す。スター付きは残す。countに件数を返す
 bool removeOld(QSqlQuery &query, const QStringList &feedIds, const QDateTime &cutoff, int &count);

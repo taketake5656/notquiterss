@@ -46,6 +46,17 @@ bool replaceArticleValue(QSqlQuery &q, int newsId, const QString &name, const QS
       run(q, QStringLiteral("INSERT INTO news_ex(feedId, newsId, name, value) "
                             "SELECT feedId, id, ?, ? FROM news WHERE id=? AND deleted<2"), {name, value, newsId});
 }
+
+// 抜粋で表示する記事の全文を消す。記事ごとに全文を選んだものは残す
+bool removeUnused(QSqlQuery &q)
+{
+  return run(q, QStringLiteral(
+      "DELETE FROM news_ex WHERE name=? AND NOT EXISTS(SELECT 1 FROM news n WHERE n.id=news_ex.newsId "
+      "AND n.deleted<2 AND COALESCE("
+      "(SELECT value FROM news_ex v WHERE v.newsId=n.id AND v.name=? LIMIT 1), "
+      "(SELECT value FROM feeds_ex f WHERE f.feedId=n.feedId AND f.name=? LIMIT 1))=?)"),
+      {FullText, BodyView, BodyMode, Full});
+}
 }
 
 FullTextStore::FeedOptions FullTextStore::feedOptions(const QSqlDatabase &db, int feedId)
@@ -72,7 +83,8 @@ bool FullTextStore::saveFeedOptions(QSqlDatabase db, int feedId, const FeedOptio
   return DbTransaction::run(db, "Save full text options", [&](QSqlQuery &q) {
     return replaceFeedValue(q, feedId, BodyMode, options.full ? Full : QString()) &&
         replaceFeedValue(q, feedId, FetchTime, options.onUpdate ? Update : QString()) &&
-        replaceFeedValue(q, feedId, BodyXPath, options.xpath.trimmed());
+        replaceFeedValue(q, feedId, BodyXPath, options.xpath.trimmed()) &&
+        (options.full || removeUnused(q));
   }, error);
 }
 
@@ -81,7 +93,7 @@ bool FullTextStore::setFeedsFull(QSqlDatabase db, const QList<int> &feedIds, boo
   return DbTransaction::run(db, "Save full text options", [&](QSqlQuery &q) {
     for (const int id : feedIds)
       if (!replaceFeedValue(q, id, BodyMode, full ? Full : QString())) return false;
-    return true;
+    return full || removeUnused(q);
   }, error);
 }
 
@@ -112,12 +124,14 @@ bool FullTextStore::setArticleFull(QSqlDatabase db, int newsId, bool full)
   if (!feedId) return false;
   const QString view = feedOptions(db, feedId).full == full ? QString() : full ? Full : Feed;
   return DbTransaction::run(db, "Save article view", [&](QSqlQuery &q) {
-    return replaceArticleValue(q, newsId, BodyView, view);
+    return replaceArticleValue(q, newsId, BodyView, view) &&
+        (full || replaceArticleValue(q, newsId, FullText, {}));
   });
 }
 
 bool FullTextStore::saveText(QSqlDatabase db, int newsId, const QString &html)
 {
+  if (!articleState(db, newsId).full) return true;
   return DbTransaction::run(db, "Save full text", [&](QSqlQuery &q) {
     return replaceArticleValue(q, newsId, FullText, html);
   });
@@ -179,7 +193,7 @@ void FullTextStore::apply(const QSqlDatabase &db, QHash<int, QString> &bodies)
   }
   for (auto it = notes().cbegin(); it != notes().cend(); ++it) {
     const auto body = bodies.find(it.key());
-    if (body != bodies.end())
+    if (body != bodies.end() && articleState(db, it.key()).full)
       *body += QStringLiteral("<p><i>%1</i></p>").arg(it.value().toHtmlEscaped());
   }
 }
@@ -192,9 +206,8 @@ void FullTextStore::setNote(int newsId, const QString &text)
 
 bool FullTextStore::removeOrphans(QSqlQuery &query)
 {
-  return run(query, QStringLiteral(
-      "DELETE FROM news_ex WHERE name IN (?, ?) AND newsId NOT IN (SELECT id FROM news WHERE deleted<2)"),
-      {FullText, BodyView});
+  return removeUnused(query) && run(query, QStringLiteral(
+      "DELETE FROM news_ex WHERE name=? AND newsId NOT IN (SELECT id FROM news WHERE deleted<2)"), {BodyView});
 }
 
 bool FullTextStore::removeOld(QSqlQuery &query, const QStringList &feedIds, const QDateTime &cutoff, int &count)

@@ -153,10 +153,10 @@ private slots:
     using namespace FullTextStore;
     QHash<int, QString> bodies{{1, "feed"}, {2, "feed"}};
     QVERIFY(saveText(db_, 1, "full"));
-    apply(db_, bodies);
-    QCOMPARE(bodies.value(1), QString("feed")); // 既定は抜粋
+    QCOMPARE(count("name='jp.fullText'"), 0); // 既定は抜粋なので、保存しない
 
     QVERIFY(setArticleFull(db_, 1, true));
+    QVERIFY(saveText(db_, 1, "full"));
     QVERIFY(articleState(db_, 1).full && articleState(db_, 1).stored);
     apply(db_, bodies);
     QCOMPARE(bodies.value(1), QString("full"));
@@ -177,8 +177,33 @@ private slots:
     QCOMPARE(articleState(db_, 50).feedId, 0);
   }
 
+  void backToExcerpt()
+  {
+    using namespace FullTextStore;
+    const auto fill = [this] {
+      QVERIFY(setFeedsFull(db_, {1, 2}, true));
+      for (int id = 1; id <= 5; ++id) QVERIFY(saveText(db_, id, "full"));
+      QCOMPARE(count("name='jp.fullText'"), 5);
+    };
+    fill();
+    // 記事だけを抜粋に戻す
+    QVERIFY(setArticleFull(db_, 1, false));
+    QCOMPARE(count("name='jp.fullText'"), 4);
+    QCOMPARE(count("name='jp.fullText' AND newsId=1"), 0);
+    // フィードを抜粋に戻す。ほかのフィードと、記事ごとに全文を選んだものは残す
+    QVERIFY(setFeedsFull(db_, {1}, false));
+    QCOMPARE(count("name='jp.fullText'"), 1);
+    QVERIFY(setArticleFull(db_, 2, true));
+    QVERIFY(saveText(db_, 2, "full"));
+    QVERIFY(saveFeedOptions(db_, 2, {}));
+    QCOMPARE(count("name='jp.fullText'"), 1);
+    QCOMPARE(count("name='jp.fullText' AND newsId=2"), 1);
+    QCOMPARE(count("name='other'"), 1);
+  }
+
   void notes()
   {
+    QVERIFY(FullTextStore::setFeedsFull(db_, {1}, true));
     QHash<int, QString> bodies{{1, "feed"}};
     FullTextStore::setNote(1, "<reason>");
     FullTextStore::apply(db_, bodies);
@@ -226,9 +251,10 @@ private slots:
   void removal()
   {
     using namespace FullTextStore;
+    QVERIFY(setFeedsFull(db_, {1, 2}, true));
     for (int id = 1; id <= 5; ++id) QVERIFY(saveText(db_, id, "full"));
-    QVERIFY(setArticleFull(db_, 5, true));
     QSqlQuery q(db_);
+    QVERIFY(q.exec("INSERT INTO news_ex(feedId, newsId, name, value) VALUES (1, 5, 'jp.bodyView', 'full')"));
     int removed = 0;
     QVERIFY(removeOld(q, {"1"}, QDateTime::fromString("2026-06-01T00:00:00Z", Qt::ISODate), removed));
     QCOMPARE(removed, 2); // 1と5。3はスター付き、4は別のフィード

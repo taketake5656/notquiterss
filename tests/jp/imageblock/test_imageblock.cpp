@@ -8,6 +8,30 @@ class ImageBlockTest : public QObject
 {
   Q_OBJECT
 private slots:
+  void lazyImages_data()
+  {
+    QTest::addColumn<QString>("attributes");
+    QTest::addColumn<QString>("expected");
+    QTest::newRow("placeholder") << "src='https://p.example/loading.svg' data-src='https://i.example/a.png'" << "https://i.example/a.png";
+    QTest::newRow("inline placeholder") << "src='data:image/gif;base64,R0lGODlh' data-src='/a.png'" << "https://site.example/a.png";
+    QTest::newRow("no src") << "data-src='https://i.example/a.png'" << "https://i.example/a.png";
+    QTest::newRow("no data-src") << "src='https://i.example/b.png'" << "https://i.example/b.png";
+    QTest::newRow("empty data-src") << "src='https://i.example/b.png' data-src=''" << "https://i.example/b.png";
+    QTest::newRow("unsafe data-src") << "src='https://i.example/b.png' data-src='javascript:x()'" << "https://i.example/b.png";
+    QTest::newRow("local data-src") << "src='https://i.example/b.png' data-src='file:///C:/a.png'" << "https://i.example/b.png";
+  }
+
+  void lazyImages()
+  {
+    QFETCH(QString, attributes);
+    QFETCH(QString, expected);
+    QSet<QUrl> images;
+    const QString html = ArticleContent::sanitize("<img " + attributes + ">", QUrl("https://site.example/post"),
+                                                  "p-", true, &images);
+    QCOMPARE(images, QSet<QUrl>({QUrl(expected)}));
+    QVERIFY(html.contains("src=\"" + expected + "\""));
+  }
+
   void parse()
   {
     const QString text = QStringLiteral(

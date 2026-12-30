@@ -186,7 +186,10 @@ struct Writer {
       if (!id.isEmpty()) out += "<a" + attribute("name", prefix + id) + ">&#8203;</a>";
       if (tag == "img") {
         QString src = attr(node, "src").trimmed();
-        if (src.isEmpty()) src = attr(node, "data-src").trimmed();
+        // JP: 遅延読み込みでは、srcに仮の画像、data-srcに本来の画像が入る
+        const QString lazy = attr(node, "data-src").trimmed();
+        if (src.isEmpty() || (!lazy.isEmpty() && ArticleContent::isRemoteImage(base.resolved(QUrl(lazy)))))
+          src = lazy;
         const QUrl url = base.resolved(QUrl(src));
         if (!imagesEnabled || src.isEmpty() || !(ArticleContent::isRemoteImage(url) || dataImage(url))) {
           out += attr(node, "alt").toHtmlEscaped();

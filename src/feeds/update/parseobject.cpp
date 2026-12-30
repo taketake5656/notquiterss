@@ -791,8 +791,13 @@ void ParseObject::insertParsedNews(const ParsedNewsItem &newsItem, const QString
     q.finish();
   }
   // JP: すでに読んだ記事の重複は既読で追加する
-  if (!read && DuplicateOption::isEnabled() && DuplicateOption::marksRead())
-    read = DuplicateNews::isAlreadyRead(q, newsItem.link, feedUrl, homepage);
+  if (!read && DuplicateOption::isEnabled() && DuplicateOption::marksRead()) {
+    DuplicateNews::Article article;
+    article.feedId = parseFeedId_;
+    article.link = newsItem.link;
+    article.title = newsItem.title;
+    read = DuplicateNews::isAlreadyRead(q, article, feedUrl, homepage);
+  }
 
   if (!checkQuery(q.prepare(QStringLiteral(
           "INSERT INTO news("

@@ -34,12 +34,13 @@ class DuplicatesTest : public QObject
 
   QSqlDatabase db_;
 
-  void insert(int id, int feedId, const QString &link, int read, int deleted = 0)
+  void insert(int id, int feedId, const QString &link, int read, int deleted = 0,
+              const QString &title = QStringLiteral("t"))
   {
     QSqlQuery q(db_);
     QVERIFY(q.prepare("INSERT INTO news(id, feedId, link_href, title, published, label, read, new, starred, deleted) "
-                      "VALUES(?, ?, ?, 't', '2026-12-30T10:00:00', '', ?, 1, 0, ?)"));
-    for (const QVariant &v : QVariantList{id, feedId, link, read, deleted}) q.addBindValue(v);
+                      "VALUES(?, ?, ?, ?, '2026-12-30T10:00:00', '', ?, 1, 0, ?)"));
+    for (const QVariant &v : QVariantList{id, feedId, link, title, read, deleted}) q.addBindValue(v);
     QVERIFY2(q.exec(), qPrintable(q.lastError().text()));
   }
 
@@ -139,6 +140,25 @@ private slots:
     QCOMPARE(groups.hidden.value(3).size(), 2);
   }
 
+  void reusedLink()
+  {
+    const QString link = "https://example.com/sale";
+    const auto make = [&](int id, int feedId, const QString &title) {
+      Article a = article(id, link, QStringLiteral("2026-12-30T10:00:0%1").arg(id), true, false, title);
+      a.feedId = feedId;
+      return a;
+    };
+    // 同じフィードで題名が違えば、題名も同じものだけをまとめる
+    auto groups = groupAll({make(1, 1, "sale 1"), make(2, 1, "sale 2"), make(3, 1, "Sale 1!"), make(4, 2, "sale 2"),
+                            make(5, 3, "sale 3")});
+    QCOMPARE(groups.representative.size(), 2);
+    QCOMPARE(groups.representative.value(3), 1);
+    QCOMPARE(groups.representative.value(4), 2);
+    // フィードごとに題名が1つなら、題名の違いは問わない
+    groups = groupAll({make(1, 1, "title"), make(2, 1, "title"), make(3, 2, "title - site")});
+    QCOMPARE(groups.hidden.value(1).size(), 2);
+  }
+
   void titles()
   {
     const QString title = QStringLiteral("【速報】新しい製品を発表しました！");
@@ -177,9 +197,9 @@ private slots:
     insert(2, 1, "https://a.example/2", 0);
     insert(3, 1, "https://a.example/3", 2, 1);
     insert(4, 1, "https://a.example/blog", 2);
-    const auto read = [this](const QString &link) {
+    const auto read = [this](const QString &link, const QString &title = QStringLiteral("t")) {
       QSqlQuery q(db_);
-      return DuplicateNews::isAlreadyRead(q, link, "https://a.example/feed", "https://a.example/blog");
+      return DuplicateNews::isAlreadyRead(q, article(0, link, {}, true, false, title), "https://a.example/feed", "https://a.example/blog");
     };
     QVERIFY(read("https://a.example/1?id=7"));
     QVERIFY(!read("https://a.example/1?id=8"));
@@ -187,6 +207,11 @@ private slots:
     QVERIFY(!read("https://a.example/2"));
     QVERIFY(read("https://a.example/3")); // 削除済みも、読んだ記事として扱う
     QVERIFY(!read("https://a.example/blog"));
+    // 同じフィードの別の題名は新しい記事。別のフィードの題名の違いは問わない
+    insert(5, 1, "https://a.example/sale", 2, 0, "sale 1");
+    QVERIFY(read("https://a.example/sale", "Sale 1!"));
+    QVERIFY(!read("https://a.example/sale", "sale 2"));
+    QVERIFY(read("https://a.example/1?id=7", "other title"));
     // 完全に削除した記事のreadは空文字になる
     QSqlQuery q(db_);
     QVERIFY(q.exec("UPDATE news SET read='', deleted=2 WHERE id=3"));
@@ -199,7 +224,11 @@ private slots:
     insert(2, 1, "https://a.example/1#more", 0);
     insert(3, 2, "https://a.example/1", 0);
     insert(4, 1, "https://a.example/10", 0);
+    insert(5, 1, "https://a.example/sale", 2, 0, "sale 1");
+    insert(6, 1, "https://a.example/sale", 0, 0, "sale 2");
     QSqlQuery q(db_);
+    QVERIFY(DuplicateNews::markSameRead(q, 5, "feedId=1"));
+    QCOMPARE(readState(6), 0);
     QVERIFY(DuplicateNews::markSameRead(q, 1, "feedId=1"));
     QCOMPARE(readState(2), 2);
     QCOMPARE(readState(3), 0);

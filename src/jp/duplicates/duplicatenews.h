@@ -32,19 +32,23 @@ struct Groups {
 
 // 比較用のURL。記事を特定できないURLでは空を返す
 QString key(const QString &link);
-// 比較用の題名。短すぎる題名では空を返す
+// 記号と空白の違いを除いた題名
+QString normalizedTitle(const QString &title);
+// 題名だけでまとめるときの、比較用の題名。短すぎる題名では空を返す
 QString titleKey(const QString &title);
 
 // isArticleLinkには、サイトのトップページなどを除く判定を渡す
+// 同じURLの記事をまとめる。ただし、同じフィードが同じURLで題名の違う記事を出していれば、
+// URLでは記事を特定できないので、題名も同じものだけをまとめる。
 // preferredは一覧から選んだ記事、currentは開いている記事
 Groups group(const QVector<Article> &articles, bool byTitle, const QSet<int> &preferred, int current,
              const std::function<bool(const Article &)> &isArticleLink);
 bool load(const QSqlDatabase &db, const QString &filter, bool byTitle,
           const QSet<int> &preferred, int current, Groups &groups);
 
-// 同じURLの記事を、すでに読んだか
-bool isAlreadyRead(QSqlQuery &query, const QString &link, const QString &feedUrl, const QString &homepage);
-// scopeの範囲で、articleIdと同じURLの未読記事を既読にする
+// これから追加する記事の重複を、すでに読んだか
+bool isAlreadyRead(QSqlQuery &query, const Article &article, const QString &feedUrl, const QString &homepage);
+// scopeの範囲で、articleIdの重複の未読記事を既読にする
 bool markSameRead(QSqlQuery &query, int articleId, const QString &scope);
 }
 

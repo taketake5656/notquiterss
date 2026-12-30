@@ -38,9 +38,21 @@ QDateTime publishedTime(const QString &published)
   return QDateTime::fromString(published.left(19) + QLatin1Char('Z'), Qt::ISODate);
 }
 
-// 同じURLの候補を、索引を使って調べる。visitがfalseを返したら終わる
-bool visitSame(QSqlQuery &query, const QString &link, const QString &condition,
-               const std::function<bool(int)> &visit)
+// 同じフィードが、同じURLで題名の違う記事を出しているか
+bool needsTitle(const QVector<DuplicateNews::Article> &sameUrl)
+{
+  QHash<int, QString> titles;
+  for (const auto &article : sameUrl) {
+    const QString title = DuplicateNews::normalizedTitle(article.title);
+    const auto first = titles.constFind(article.feedId);
+    if (first == titles.constEnd()) titles.insert(article.feedId, title);
+    else if (*first != title) return true;
+  }
+  return false;
+}
+
+// 同じURLの記事を、索引を使って調べる
+bool findSameUrl(QSqlQuery &query, const QString &link, QVector<DuplicateNews::Article> &found)
 {
   const QString wanted = DuplicateNews::key(link);
   if (wanted.isEmpty()) return true;
@@ -51,18 +63,21 @@ bool visitSame(QSqlQuery &query, const QString &link, const QString &condition,
   // 既定のポート番号などの書き方の違いは、索引の範囲から外れるため対象にしない
   for (const QString &scheme : {QStringLiteral("https:"), QStringLiteral("http:")}) {
     if (!query.prepare(QStringLiteral(
-            "SELECT id, link_href FROM news WHERE link_href<>'' AND link_href>=? AND link_href<? "
-            "AND instr(link_href, ?)>0 AND ") + condition)) return false;
+            "SELECT id, feedId, link_href, title, read FROM news WHERE link_href<>'' "
+            "AND link_href>=? AND link_href<? AND instr(link_href, ?)>0 AND deleted<2"))) return false;
     query.addBindValue(scheme + base);
     query.addBindValue(scheme + base + QString::fromUcs4(U"\U0010FFFF", 1));
     query.addBindValue(kept.isEmpty() ? scheme : kept.first());
     if (!query.exec()) return false;
     while (query.next()) {
-      if (DuplicateNews::key(query.value(1).toString()) != wanted) continue;
-      if (!visit(query.value(0).toInt())) {
-        query.finish();
-        return true;
-      }
+      DuplicateNews::Article article;
+      article.link = query.value(2).toString();
+      if (DuplicateNews::key(article.link) != wanted) continue;
+      article.id = query.value(0).toInt();
+      article.feedId = query.value(1).toInt();
+      article.title = query.value(3).toString();
+      article.unread = query.value(4).toInt() == 0;
+      found.append(article);
     }
     if (query.lastError().isValid()) return false;
     query.finish();
@@ -90,13 +105,19 @@ QString DuplicateNews::key(const QString &link)
   return result;
 }
 
-QString DuplicateNews::titleKey(const QString &title)
+QString DuplicateNews::normalizedTitle(const QString &title)
 {
   const QString normalized = title.normalized(QString::NormalizationForm_KC).toCaseFolded();
   QString result;
   result.reserve(normalized.size());
   for (const QChar c : normalized)
     if (c.isLetterOrNumber() || c.isSurrogate()) result += c;
+  return result.isEmpty() ? title.simplified() : result;
+}
+
+QString DuplicateNews::titleKey(const QString &title)
+{
+  const QString result = normalizedTitle(title);
   return result.size() < minTitleLength ? QString() : result;
 }
 
@@ -124,11 +145,20 @@ DuplicateNews::Groups DuplicateNews::group(
   }
   for (const auto &same : std::as_const(byKey)) {
     if (same.size() < 2) continue;
-    int first = -1;
+    QVector<int> usable;
+    QVector<Article> usableArticles;
     for (const int i : same) {
       if (!isArticleLink(articles.at(i))) continue;
-      if (first < 0) first = i;
-      else join(first, i);
+      usable.append(i);
+      usableArticles.append(articles.at(i));
+    }
+    const bool compareTitles = needsTitle(usableArticles);
+    QHash<QString, int> firsts;
+    for (const int i : std::as_const(usable)) {
+      const QString title = compareTitles ? normalizedTitle(articles.at(i).title) : QString();
+      const auto first = firsts.constFind(title);
+      if (first == firsts.constEnd()) firsts.insert(title, i);
+      else join(*first, i);
     }
   }
 
@@ -194,8 +224,7 @@ bool DuplicateNews::load(const QSqlDatabase &db, const QString &filter, bool byT
   QVector<Article> articles;
   QSqlQuery q(db);
   q.setForwardOnly(true);
-  QString sql = QStringLiteral("SELECT id, feedId, link_href, link_alternate, %1, published, label, read, starred FROM news")
-      .arg(byTitle ? QStringLiteral("title") : QStringLiteral("''"));
+  QString sql = QStringLiteral("SELECT id, feedId, link_href, link_alternate, title, published, label, read, starred FROM news");
   if (!filter.isEmpty()) sql += QStringLiteral(" WHERE ") + filter;
   if (!q.exec(sql)) {
     qWarning() << "Cannot load duplicate articles:" << q.lastError();
@@ -229,35 +258,45 @@ bool DuplicateNews::load(const QSqlDatabase &db, const QString &filter, bool byT
   return true;
 }
 
-bool DuplicateNews::isAlreadyRead(QSqlQuery &query, const QString &link, const QString &feedUrl,
+bool DuplicateNews::isAlreadyRead(QSqlQuery &query, const Article &article, const QString &feedUrl,
                                   const QString &homepage)
 {
-  if (!FeedXml::isArticleLink(link, feedUrl, homepage)) return false;
-  bool read = false;
-  if (!visitSame(query, link, QStringLiteral("deleted<2 AND read>0"), [&read](int) {
-    read = true;
+  if (!FeedXml::isArticleLink(article.link, feedUrl, homepage)) return false;
+  QVector<Article> found;
+  if (!findSameUrl(query, article.link, found)) {
+    qWarning() << "Cannot check duplicate articles:" << query.lastError();
     return false;
-  })) qWarning() << "Cannot check duplicate articles:" << query.lastError();
-  return read;
+  }
+  found.append(article);
+  const bool compareTitles = needsTitle(found);
+  found.removeLast();
+  const QString title = normalizedTitle(article.title);
+  return std::any_of(found.cbegin(), found.cend(), [&](const Article &other) {
+    return !other.unread && (!compareTitles || normalizedTitle(other.title) == title);
+  });
 }
 
 bool DuplicateNews::markSameRead(QSqlQuery &query, int articleId, const QString &scope)
 {
-  if (!query.prepare(QStringLiteral("SELECT n.link_href, f.xmlUrl, f.htmlUrl FROM news n "
+  if (!query.prepare(QStringLiteral("SELECT n.link_href, f.xmlUrl, f.htmlUrl, n.title FROM news n "
                                     "JOIN feeds f ON f.id=n.feedId WHERE n.id=?"))) return false;
   query.addBindValue(articleId);
   if (!query.exec()) return false;
   if (!query.next()) return !query.lastError().isValid();
   const QString link = query.value(0).toString();
   const bool isArticle = FeedXml::isArticleLink(link, query.value(1).toString(), query.value(2).toString());
+  const QString title = normalizedTitle(query.value(3).toString());
   query.finish();
   if (!isArticle) return true;
 
+  QVector<Article> found;
+  if (!findSameUrl(query, link, found)) return false;
+  const bool compareTitles = needsTitle(found);
   QStringList ids;
-  if (!visitSame(query, link, QStringLiteral("deleted=0 AND read=0 AND (%1)").arg(scope), [&ids](int id) {
-    ids.append(QString::number(id));
-    return true;
-  })) return false;
-  return ids.isEmpty() || query.exec(QStringLiteral("UPDATE news SET new=0, read=2 WHERE id IN (%1)")
-                                         .arg(ids.join(QLatin1Char(','))));
+  for (const Article &other : std::as_const(found))
+    if (other.unread && (!compareTitles || normalizedTitle(other.title) == title))
+      ids.append(QString::number(other.id));
+  return ids.isEmpty() || query.exec(QStringLiteral(
+      "UPDATE news SET new=0, read=2 WHERE id IN (%1) AND deleted=0 AND read=0 AND (%2)")
+          .arg(ids.join(QLatin1Char(',')), scope));
 }

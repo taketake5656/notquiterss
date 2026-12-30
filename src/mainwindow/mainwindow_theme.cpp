@@ -21,6 +21,7 @@
 #include "trayiconcontroller.h"
 #include "preferences/applicationstyle.h"
 #include "app/mainapplication.h"
+#include "jp/jpdefaults.h" // JP:
 #include "preferences/settings.h"
 #include <algorithm>
 #include <QElapsedTimer>
@@ -254,7 +255,8 @@ QFont MainWindow::defaultFontForOption(int row)
 {
   const int delta = (row >= 0 && row < kFontOptionCount)
       ? ThemeBindings::kFonts[row].defaultSizeDelta : 0;
-  return QFont(qApp->font().family(), qApp->font().pointSize() + delta);
+  // JP: 一覧と記事はMeiryo UIを既定にする
+  return QFont(JpDefaults::defaultListFontFamily(), qApp->font().pointSize() + delta);
 }
 
 QFont MainWindow::fontForOption(int row) const

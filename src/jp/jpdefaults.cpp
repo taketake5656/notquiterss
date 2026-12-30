@@ -18,15 +18,34 @@ QFont systemFont()
 }
 }
 
+JpDefaults::GdiFontScope::GdiFontScope()
+{
+#if defined(Q_OS_WIN) && QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+  // Qt 6の既定のDirectWriteは、小さい文字が細く薄くなる。
+  // 環境変数やコマンドラインでの指定があれば、そちらを優先する。
+  if (qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) return;
+  active_ = qputenv("QT_QPA_PLATFORM", "windows:fontengine=gdi");
+#endif
+}
+
+JpDefaults::GdiFontScope::~GdiFontScope()
+{
+  // 外部ブラウザなど、起動するプログラムに引き継がない
+  if (active_) qunsetenv("QT_QPA_PLATFORM");
+}
+
 QFont JpDefaults::defaultUiFont()
 {
-  QFont font = systemFont();
+  return systemFont();
+}
+
+QString JpDefaults::defaultListFontFamily()
+{
 #ifdef Q_OS_WIN
-  // 日本語環境の標準のYu Gothic UIは、小さいサイズでは字幅が狭く読みにくい
   const QString family = QStringLiteral("Meiryo UI");
-  if (QFontDatabase::families().contains(family)) font.setFamily(family);
+  if (QFontDatabase::families().contains(family)) return family;
 #endif
-  return font;
+  return QApplication::font().family();
 }
 
 void JpDefaults::applyUiFont()

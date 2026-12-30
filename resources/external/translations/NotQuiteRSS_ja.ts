@@ -405,6 +405,100 @@ Your current database will not be changed. Pre-upgrade safety backups always rem
     </message>
 </context>
 <context>
+    <name>BrowserFeedFetcher</name>
+    <message>
+        <source>Request timed out</source>
+        <translation>リクエストがタイムアウトしました</translation>
+    </message>
+    <message>
+        <source>Connecting…</source>
+        <translation>接続しています…</translation>
+    </message>
+    <message>
+        <source>Browser verification is required again. Right-click the feed and choose &quot;Verify in Browser&quot;.</source>
+        <translation>ブラウザでの認証がもう一度必要です。フィードを右クリックして「ブラウザで認証」を選んでください。</translation>
+    </message>
+    <message>
+        <source>Feed exceeds the %1 MiB size limit.</source>
+        <translation>フィードが上限の %1 MiB を超えています。</translation>
+    </message>
+    <message>
+        <source>HTTP error %1</source>
+        <translation>HTTP エラー %1</translation>
+    </message>
+    <message>
+        <source>The server returned an empty feed response.</source>
+        <translation>サーバが空のフィードを返しました。</translation>
+    </message>
+    <message>
+        <source>The server returned content that is not a valid RSS or Atom feed.</source>
+        <translation>サーバから返された内容は、有効な RSS または Atom フィードではありません。</translation>
+    </message>
+</context>
+<context>
+    <name>BrowserFeeds</name>
+    <message>
+        <source>Verification required</source>
+        <translation>認証が必要です</translation>
+    </message>
+    <message>
+        <source>%1 requires browser verification again. Right-click the feed and choose &quot;Verify in Browser&quot;.</source>
+        <translation>%1 で、ブラウザでの認証がもう一度必要です。フィードを右クリックして「ブラウザで認証」を選んでください。</translation>
+    </message>
+    <message>
+        <source>%1 is blocking access to this feed until you complete browser verification.
+
+Right-click the feed and choose &quot;Verify in Browser&quot;.</source>
+        <translation>%1 により、ブラウザでの認証が済むまでこのフィードを取得できません。
+
+フィードを右クリックして「ブラウザで認証」を選んでください。</translation>
+    </message>
+    <message>
+        <source>%1 requires browser verification.
+
+Open a verification window now?</source>
+        <translation>%1 では、ブラウザでの認証が必要です。
+
+認証用の窓を開きますか?</translation>
+    </message>
+    <message>
+        <source>The feed was not added because browser verification was not completed.</source>
+        <translation>ブラウザでの認証が完了しなかったため、フィードを追加しませんでした。</translation>
+    </message>
+    <message>
+        <source>Verify in Browser...</source>
+        <translation>ブラウザで認証...</translation>
+    </message>
+    <message>
+        <source>Retrieve this feed with the verification browser</source>
+        <translation>このフィードを認証用ブラウザで取得する</translation>
+    </message>
+    <message>
+        <source>Clear verification browser data...</source>
+        <translation>認証用ブラウザのデータを消去...</translation>
+    </message>
+    <message>
+        <source>Clear verification browser data</source>
+        <translation>認証用ブラウザのデータを消去</translation>
+    </message>
+    <message>
+        <source>Cookies and other data saved by the verification browser will be deleted. Feeds that use it will need to be verified again.
+
+Continue?</source>
+        <translation>認証用ブラウザが保存した Cookie などのデータを削除します。認証用ブラウザで取得しているフィードは、もう一度認証が必要になります。
+
+続けますか?</translation>
+    </message>
+    <message>
+        <source>The data has been deleted.</source>
+        <translation>データを削除しました。</translation>
+    </message>
+    <message>
+        <source>Some data is still in use and could not be deleted. Please try again later.</source>
+        <translation>使用中のため、一部のデータを削除できませんでした。しばらくしてからもう一度お試しください。</translation>
+    </message>
+</context>
+<context>
     <name>CategoriesTreeWidget</name>
     <message>
         <source>Unread</source>
@@ -5328,6 +5422,52 @@ You can try completing verification in your browser, then exporting cookies in N
     <message>
         <source>Cannot read feeds for shutdown cleanup: %1</source>
         <translation>終了時のクリーンアップの対象フィードを読み込めません: %1</translation>
+    </message>
+</context>
+<context>
+    <name>VerificationDialog</name>
+    <message>
+        <source>Verify in Browser</source>
+        <translation>ブラウザで認証</translation>
+    </message>
+    <message>
+        <source>If %1 asks you to confirm that you are human, please do so below. This window closes when the feed has been received.</source>
+        <translation>%1 の確認画面が表示されたら、画面の案内に沿って操作してください。フィードを受け取ると、この窓は自動で閉じます。</translation>
+    </message>
+    <message>
+        <source>Loading…</source>
+        <translation>読み込んでいます…</translation>
+    </message>
+    <message>
+        <source>Waiting for the verification to finish…</source>
+        <translation>認証が終わるのを待っています…</translation>
+    </message>
+    <message>
+        <source>Feed exceeds the %1 MiB size limit.</source>
+        <translation>フィードが上限の %1 MiB を超えています。</translation>
+    </message>
+    <message>
+        <source>HTTP error %1</source>
+        <translation>HTTP エラー %1</translation>
+    </message>
+    <message>
+        <source>This page is not an RSS or Atom feed.</source>
+        <translation>このページは RSS または Atom フィードではありません。</translation>
+    </message>
+</context>
+<context>
+    <name>WebViewSession</name>
+    <message>
+        <source>Could not start the verification browser (%1).</source>
+        <translation>認証用ブラウザを起動できませんでした (%1)。</translation>
+    </message>
+    <message>
+        <source>The feed redirects to another site.</source>
+        <translation>フィードが別のサイトへ転送されました。</translation>
+    </message>
+    <message>
+        <source>The verification browser could not load the feed (error %1).</source>
+        <translation>認証用ブラウザでフィードを読み込めませんでした (エラー %1)。</translation>
     </message>
 </context>
 <context>

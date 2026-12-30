@@ -7,6 +7,7 @@
 #include "preferences/optionspagebuilder.h"
 #include "preferences/settings.h"
 #include "widgets/lineedit.h"
+#include "jp/webview/browserfeeds.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -138,6 +139,11 @@ NetworkSettingsPage::NetworkSettingsPage(QWidget *parent,
       userAgentEdit_->setEnabled(checked);
     });
   });
+  // JP: 認証用ブラウザのデータの消去
+  if (QWidget *clearBrowser = BrowserFeeds::createClearButton(this)) {
+    b.spacing(20);
+    b.addWidget(clearBrowser);
+  }
   b.stretch(1);
 }
 

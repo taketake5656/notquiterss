@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "widgets/databaseui.h"
 #include "mainwindow.h"
+#include "jp/webview/browserfeeds.h"
 #include "widgets/appicon.h"
 #include "database/transaction.h"
 #include "database/credentialstore.h"
@@ -645,6 +646,7 @@ void MainWindow::showFeedPropertiesDlg()
     feedPropertiesDialog->setFolderDisabledCounts(counts.first, counts.second);
   }
   properties_tmp = properties;
+  if (isFeed) BrowserFeeds::addPropertiesOption(feedPropertiesDialog, feedId); // JP: 取得方法の切り替え
 
   bool statusRequestPending = false;
   if (isFeed) {

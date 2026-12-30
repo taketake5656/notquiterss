@@ -33,6 +33,7 @@
 #include "app/mainapplication.h"
 #include "database/database.h"
 #include "preferences/settings.h"
+#include "jp/webview/browserfeeds.h"
 
 #include <QDebug>
 #include <QElapsedTimer>
@@ -182,6 +183,7 @@ UpdateFeeds::UpdateFeeds(QObject *parent, bool addFeed)
     connect(requestFeed_, &RequestFeed::requestStarted,
             updateObject_, &UpdateObject::recordUpdateAttempt);
     connect(requestFeed_, &RequestFeed::getUrlDone, updateObject_, &UpdateObject::getUrlDone);
+    BrowserFeeds::attach(requestFeed_, feedWindow); // JP: 認証用ブラウザでの取得
     connect(requestFeed_, &RequestFeed::setStatusFeed, feedWindow, &MainWindow::setStatusFeed);
     connect(feedWindow, &MainWindow::signalStopUpdate, requestFeed_, &RequestFeed::stopRequest);
 

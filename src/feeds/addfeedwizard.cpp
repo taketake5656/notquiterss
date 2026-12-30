@@ -36,6 +36,7 @@
 #include "network/authenticationdialog.h"
 #include "widgets/toolbutton.h"
 #include "preferences/settings.h"
+#include "jp/webview/browserfeeds.h"
 
 #include <QDebug>
 #include <QTimer>
@@ -457,6 +458,10 @@ void AddFeedWizard::getUrlDone(int result, int id, QString, QString error, QByte
   if (id != 0) return; // Probe completions belong to the discovery dialog.
   const bool blockedPage = result == RequestFeed::BrowserVerification && !configuring_ &&
       NetworkPolicy::isHttpUrl(effective);
+  // JP: 確認画面が出たら、利用者に認証してもらい、受け取ったフィードで続ける
+  const bool verified = result == RequestFeed::BrowserVerification && !blockedPage &&
+      BrowserFeeds::verifyNewFeed(this, feedUrlString_, data, codecName, error);
+  if (verified) result = 0;
   if (!blockedPage && (result < 0 || data.isEmpty())) {
     failed(error.isEmpty() ? tr("Request failed") : error);
     return;
@@ -466,6 +471,7 @@ void AddFeedWizard::getUrlDone(int result, int id, QString, QString error, QByte
   if (!blockedPage && FeedXml::parse(doc, FeedXml::decode(data, codecName), error, line, column) &&
       FeedXml::isFeed(doc)) {
     if (!insertFeed()) return;
+    if (verified) BrowserFeeds::enable(feedId_, feedUrlString_); // JP: 以後も認証用ブラウザで取得する
     if (configuring_) button(QWizard::CustomButton1)->setEnabled(false);
     emit xmlReadyParse(data, feedId_, dtReply, codecName);
     return;

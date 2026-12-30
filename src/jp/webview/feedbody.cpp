@@ -4,19 +4,33 @@
 #include <QRegularExpression>
 
 namespace FeedBody {
-bool isFeed(const QByteArray &data)
+namespace {
+QString beginning(const QByteArray &data)
 {
   // 先頭だけを見る。UTF-16はNULを除けばタグ名を読める
   QByteArray head = data.left(16 * 1024);
   if (head.startsWith("\xFF\xFE") || head.startsWith("\xFE\xFF")) head = head.mid(2);
   if (head.startsWith("\xEF\xBB\xBF")) head = head.mid(3);
   head.replace('\0', "");
+  return QString::fromLatin1(head);
+}
+}
 
+bool isFeed(const QByteArray &data)
+{
   // XML宣言、処理命令、コメント、DOCTYPEを飛ばし、最初の要素で判定する
   static const QRegularExpression root(QStringLiteral(
       R"(^\s*(?:<\?.*?\?>\s*|<!--.*?-->\s*|<!DOCTYPE[^>\[]*(?:\[.*?\]\s*)?>\s*)*<([A-Za-z_][\w.-]*:)?(rss|feed|RDF)[\s>/])"),
       QRegularExpression::DotMatchesEverythingOption);
-  return root.match(QString::fromLatin1(head)).hasMatch();
+  return root.match(beginning(data)).hasMatch();
+}
+
+bool isWebPage(const QByteArray &data)
+{
+  static const QRegularExpression page(QStringLiteral(
+      R"(^\s*(?:<\?.*?\?>\s*|<!--.*?-->\s*)*<(?:!DOCTYPE\s+html|html|head|body)[\s>])"),
+      QRegularExpression::DotMatchesEverythingOption | QRegularExpression::CaseInsensitiveOption);
+  return page.match(beginning(data)).hasMatch();
 }
 
 QString charset(const QString &contentType)

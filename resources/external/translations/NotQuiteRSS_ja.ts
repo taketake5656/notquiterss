@@ -5095,6 +5095,10 @@ The default minimum of TLS 1.2 already allows TLS 1.3 and newer versions when av
 <context>
     <name>ParseObject</name>
     <message>
+        <source>The server returned a web page instead of a feed. The site may have closed or moved.</source>
+        <translation>フィードではなく、ウェブページが返されました。サイトが閉鎖または移転した可能性があります。</translation>
+    </message>
+    <message>
         <source>Invalid XML at line %1, column %2: %3</source>
         <translation>%1 行目 %2 列目の XML が正しくありません: %3</translation>
     </message>

@@ -444,7 +444,7 @@ void FeedPropertiesDialog::setUpdateStatus(const QDateTime &lastSuccess, const Q
                                            const QString &nextCheck)
 {
   const auto localDate = [](const QDateTime &date) {
-    return date.isValid() ? date.toLocalTime().toString("dd.MM.yy hh:mm") : QStringLiteral("—");
+    return date.isValid() ? date.toLocalTime().toString("yyyy/MM/dd hh:mm") : QStringLiteral("—");
   };
   lastUpdateFeed_->setText(localDate(lastSuccess));
   lastAttemptFeed_->setText(localDate(lastAttempt));
@@ -607,7 +607,7 @@ void FeedPropertiesDialog::setFeedProperties(FEED_PROPERTIES properties)
       ? QTextDocumentFragment::fromHtml(description).toPlainText()
       : description);
   if (feedProperties.status.createdTime.isValid())
-    createdFeed_->setText(feedProperties.status.createdTime.toString("dd.MM.yy hh:mm"));
+    createdFeed_->setText(feedProperties.status.createdTime.toString("yyyy/MM/dd hh:mm"));
   else
     createdFeed_->setText(tr("Long ago ;-)"));
 

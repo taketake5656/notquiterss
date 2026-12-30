@@ -137,6 +137,7 @@ FeedsSettingsPage::FeedsSettingsPage(QSqlDatabase db,
         r.label(dateLabel);
         r.combo(formatDate_);
         const QPair<QString, const char *> dateFormats[] = {
+          {QStringLiteral("1999/12/31"), "yyyy/MM/dd"}, // JP: 既定
           {QStringLiteral("31.12.99"), "dd.MM.yy"},
           {QStringLiteral("31.12.1999"), "dd.MM.yyyy"},
           {QStringLiteral("31. %1. 1999").arg(OptionsDialog::tr("Dec")), "dd. MMM. yyyy"},

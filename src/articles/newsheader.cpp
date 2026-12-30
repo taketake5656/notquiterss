@@ -92,6 +92,12 @@ void NewsHeader::init()
   resizeSection(model_->fieldIndex("author_name"), 100);
   moveSection(visualIndex(model_->fieldIndex("category")), 5);
   resizeSection(model_->fieldIndex("title"), 200);
+  // JP: 「2026/12/30 23:59」が未読の太字でも切れない幅にする
+  QFont dateFont = qApp->font();
+  dateFont.setBold(true);
+  const int dateWidth = QFontMetrics(dateFont).horizontalAdvance(QStringLiteral("0000/00/00 00:00")) + 16;
+  resizeSection(model_->fieldIndex("published"), dateWidth);
+  resizeSection(model_->fieldIndex("received"), dateWidth);
 
   resizeSection(model_->fieldIndex("starred"), 22);
   resizeSection(model_->fieldIndex("feedId"), 22);

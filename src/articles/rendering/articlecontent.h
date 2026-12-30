@@ -22,6 +22,7 @@
 #include <QString>
 #include <QUrl>
 #include <QSet>
+class ArticleStyler; // JP:
 
 namespace ArticleLinks {
 enum class Action { Read, Star, Labels, Share, Open, Delete };
@@ -40,6 +41,7 @@ bool isRemoteImage(const QUrl &url);
 bool isInlineImage(const QUrl &url);
 QString sanitize(const QString &html, const QUrl &baseUrl, const QString &anchorPrefix,
                  bool loadImages, QSet<QUrl> *images,
-                 bool (*isBlocked)(const QUrl &) = nullptr); // JP: 表示しない画像の判定
+                 bool (*isBlocked)(const QUrl &) = nullptr, // JP: 表示しない画像の判定
+                 ArticleStyler *styler = nullptr); // JP: 色と枠の指定
 }
 #endif

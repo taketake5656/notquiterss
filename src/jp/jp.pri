@@ -1,5 +1,8 @@
 # 日本語版フォークの独自ソース
 HEADERS += \
+    $$PWD/articlestyle.h \
+    $$PWD/articlestyleoption.h \
+    $$PWD/articlestyler.h \
     $$PWD/exstore.h \
     $$PWD/imageblock.h \
     $$PWD/imagehosts.h \
@@ -12,6 +15,8 @@ HEADERS += \
     $$PWD/webview/verificationdialog.h \
     $$PWD/webview/webviewsession.h
 SOURCES += \
+    $$PWD/articlestyle.cpp \
+    $$PWD/articlestyleoption.cpp \
     $$PWD/exstore.cpp \
     $$PWD/imageblock.cpp \
     $$PWD/imagehosts.cpp \

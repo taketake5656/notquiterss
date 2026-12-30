@@ -6,6 +6,7 @@
 #include "preferences/settings.h"
 #include "projectmetadata.h"
 #include "widgets/lineedit.h"
+#include "jp/articlestyleoption.h" // JP:
 #include "jp/imageblock.h" // JP:
 
 #include <QButtonGroup>
@@ -35,6 +36,7 @@ BrowserSettingsPage::BrowserSettingsPage(QWidget *parent,
                 QStringLiteral("cache prefetch images"));
       OptionsPageBuilder::bindEnabled(autoLoadImages_, {highQualityImageScaling_, preloadNewspaperPages_});
       ImageBlock::addOption(b); // JP: 画像を読み込まないドメイン
+      ArticleStyleOption::addOption(b); // JP: 記事が指定した色と枠
 
       b.row([this](OptionsRowBuilder &r) {
         const QString zoomLabel = OptionsDialog::tr("Default article zoom:");

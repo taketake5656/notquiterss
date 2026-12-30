@@ -38,6 +38,27 @@ private slots:
     QCOMPARE(FeedBody::isFeed(data), expected);
   }
 
+  void isWebPage_data()
+  {
+    QTest::addColumn<QByteArray>("data");
+    QTest::addColumn<bool>("expected");
+    QTest::newRow("html5") << QByteArray("\n<!doctype html><html>") << true;
+    QTest::newRow("xhtml") << QByteArray("<?xml version=\"1.0\"?><!DOCTYPE html PUBLIC \"x\" \"y\">\n<html>") << true;
+    QTest::newRow("no doctype") << QByteArray("<!-- a --><HTML lang=\"ja\">") << true;
+    QTest::newRow("bom") << QByteArray("\xEF\xBB\xBF<!DOCTYPE html>") << true;
+    QTest::newRow("rss") << QByteArray("<?xml version=\"1.0\"?><rss><channel><description>&lt;html&gt; <html></description>") << false;
+    QTest::newRow("html in comment") << QByteArray("<!-- <html> --><rss>") << false;
+    QTest::newRow("header element") << QByteArray("<header>") << false;
+    QTest::newRow("text") << QByteArray("html") << false;
+    QTest::newRow("empty") << QByteArray() << false;
+  }
+  void isWebPage()
+  {
+    QFETCH(QByteArray, data);
+    QFETCH(bool, expected);
+    QCOMPARE(FeedBody::isWebPage(data), expected);
+  }
+
   void charset()
   {
     QCOMPARE(FeedBody::charset("application/rss+xml; charset=UTF-8"), QString("UTF-8"));

@@ -1,5 +1,6 @@
 /* ApplicationStyle
 Name=System
+Name[ja]=システム
 Name[ru]=Системная
 Name[zh_CN]=系统
 Id=system

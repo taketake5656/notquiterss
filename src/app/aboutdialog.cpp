@@ -116,7 +116,7 @@ AboutDialog::AboutDialog(QWidget *parent) :
                          link(ProjectMetadata::originalProjectUrl(), originalProjectName));
   const QStringList links{
     link(ProjectMetadata::homepageUrl(), tr("Homepage")),
-    link(QStringLiteral("mailto:") + ProjectMetadata::email(), tr("E-mail")),
+    link(ProjectMetadata::issuesUrl(), tr("Report a Problem")), // JP: 問い合わせ先はフォークのIssues
     link(ProjectMetadata::releasesUrl(), tr("Releases"))
   };
 

@@ -251,6 +251,7 @@ private:
   QLabel *bulkResult_ = nullptr;
   QComboBox *bulkAction_ = nullptr;
   QComboBox *bulkState_ = nullptr;
+  QComboBox *bulkFullText_ = nullptr; // JP:
   QTreeWidget *bulkTargets_ = nullptr;
   QPushButton *faviconActionButton_ = nullptr;
   QProgressBar *faviconProgress_ = nullptr;

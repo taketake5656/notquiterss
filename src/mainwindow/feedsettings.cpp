@@ -12,6 +12,8 @@
 #include "feeds/feedpropertiesdialog.h"
 #include "app/mainapplication.h"
 #include "feeds/update/updatefeeds.h"
+#include "jp/fulltext/fulltext.h" // JP:
+#include "jp/fulltext/fulltextstore.h" // JP:
 #include <QImage>
 #include <QTimeZone>
 #include <QUuid>
@@ -41,7 +43,7 @@ QString faviconDisplayUrl(const QString &htmlUrl, const QString &xmlUrl)
 void MainWindow::applyBulkFeedSettings(FeedPropertiesDialog *dialog)
 {
   const auto changes = dialog->bulkChanges();
-  if (changes.values().isEmpty()) return;
+  if (changes.values().isEmpty() && !changes.fullText) return; // JP:
 
   const QList<int> ids = dialog->bulkFeedIds();
   QString error;
@@ -62,13 +64,16 @@ void MainWindow::applyBulkFeedSettings(FeedPropertiesDialog *dialog)
 
   auto access = DatabaseUi::tryAccess(dialog);
   if (!access.owns_lock()) return;
-  const bool saved = FeedBulkSettings::apply(db_, ids, changes, error);
+  const bool saved = changes.fullText // JP:
+      ? FullTextStore::setFeedsFull(db_, ids, *changes.fullText, &error)
+      : FeedBulkSettings::apply(db_, ids, changes, error);
   access.unlock();
   if (!saved) {
     QMessageBox::warning(dialog, tr("Could not apply feed settings"), error);
     return;
   }
 
+  if (changes.fullText) FullText::refreshAll(this); // JP:
   const auto values = changes.values();
   for (int id : ids) {
     const QPersistentModelIndex index = feedsModel_->indexById(id);
@@ -647,6 +652,7 @@ void MainWindow::showFeedPropertiesDlg()
   }
   properties_tmp = properties;
   if (isFeed) BrowserFeeds::addPropertiesOption(feedPropertiesDialog, feedId); // JP: 取得方法の切り替え
+  if (isFeed) FullText::addPropertiesOption(feedPropertiesDialog, feedId); // JP: 抜粋と全文
 
   bool statusRequestPending = false;
   if (isFeed) {

@@ -24,6 +24,7 @@
 #include "preferences/settings.h"
 #include "feeds/feedselectiontree.h"
 #include "feeds/update/updatefeeds.h"
+#include "jp/fulltext/fulltextcleanup.h" // JP:
 
 #include <QDebug>
 #include <QScreen>
@@ -164,6 +165,7 @@ QWizardPage *CleanUpWizard::createCleanUpOptionsPage()
     sub.label(tr("Permanently remove records marked as deleted from the database.\n"
                  "Deleted articles may be downloaded again."));
   });
+  FullTextCleanup::addOption(b, page); // JP: 古い全文だけを消す
 
   progressBar_ = new QProgressBar(this);
   progressBar_->setObjectName("progressBar_");
@@ -254,6 +256,7 @@ void CleanUpWizard::finishButtonClicked()
   settings.setValue("neverLabelClearUp", neverLabelCleanUp_->isChecked());
   settings.setValue("cleanUpDeleted", cleanUpDeleted_->isChecked());
   settings.setValue("fullCleanUp", fullCleanUp_->isChecked());
+  FullTextCleanup::saveOption(page(1), settings); // JP:
 
   emit signalStartCleanUp(false, feedsIdList, foldersIdList);
 }
@@ -300,6 +303,7 @@ void CleanUpWizard::finishCleanUp(int countDeleted, const QString &warning)
   accept();
 
   QString message = tr("Cleanup wizard deleted %1 articles").arg(countDeleted);
+  message += FullTextCleanup::takeResult(); // JP:
   if (warning.isEmpty()) {
     QMessageBox::information(this, tr("Information"), message);
   } else {

@@ -27,6 +27,7 @@ struct Changes {
   std::optional<int> preloadImages; // -1: global, 0..10: pages
   std::optional<bool> rightToLeft;
   std::optional<Columns> columns;
+  std::optional<bool> fullText; // JP: feeds_exに保存するので、values()には含めない
 
   QMap<QString, QVariant> values() const;
 };

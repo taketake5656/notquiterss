@@ -24,6 +24,7 @@
 #include <utility>
 
 #include "app/mainapplication.h"
+#include "jp/fulltext/fulltextstore.h" // JP:
 
 NewsModel::NewsModel(QObject *parent, QTreeView *view)
   : QSqlTableModel(parent)
@@ -328,6 +329,7 @@ std::optional<QHash<int, QString>> NewsModel::articleBodies(const QVector<int> &
       break;
     }
   }
+  FullTextStore::apply(database(), result); // JP: 全文を表示する記事
   return result;
 }
 

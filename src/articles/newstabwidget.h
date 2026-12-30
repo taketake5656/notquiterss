@@ -70,6 +70,7 @@ public:
   void setSettings(bool init = true, bool newTab = true);
   void refreshFeedDisplay(bool images);
   void refreshAppearance(bool reloadArticle = false);
+  void reloadArticles(int newsId = 0); // JP:
   void setNewsLayout();
   void setBrowserPosition();
   void markNewsRead();

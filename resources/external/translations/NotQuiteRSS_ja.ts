@@ -1888,6 +1888,113 @@ All %2 feeds in this folder are disabled.</source>
     </message>
 </context>
 <context>
+    <name>FullText</name>
+    <message>
+        <source>The full article could not be saved.</source>
+        <translation>全文を保存できませんでした。</translation>
+    </message>
+    <message>
+        <source>The full article could not be loaded: %1</source>
+        <translation>全文を取得できませんでした: %1</translation>
+    </message>
+    <message>
+        <source>Loading the full article...</source>
+        <translation>全文を取得しています...</translation>
+    </message>
+    <message>
+        <source>Full Article</source>
+        <translation>全文表示</translation>
+    </message>
+    <message>
+        <source>Switch this article between the feed content and the full text from the web page</source>
+        <translation>この記事の表示を、フィードの内容と、記事ページから取得した全文とで切り替えます</translation>
+    </message>
+    <message>
+        <source>Article text</source>
+        <translation>記事の本文</translation>
+    </message>
+    <message>
+        <source>When the article is opened</source>
+        <translation>記事を開いたとき</translation>
+    </message>
+    <message>
+        <source>When the feed is updated</source>
+        <translation>フィードの更新時</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>自動</translation>
+    </message>
+    <message>
+        <source>XPath of the article text, for sites where it is not detected correctly. Example: //div[@id=&quot;content&quot;]</source>
+        <translation>本文を正しく見つけられないサイトで、本文の位置をXPathで指定します。例: //div[@id=&quot;content&quot;]</translation>
+    </message>
+    <message>
+        <source>Show:</source>
+        <translation>表示:</translation>
+    </message>
+    <message>
+        <source>Retrieve:</source>
+        <translation>取得:</translation>
+    </message>
+    <message>
+        <source>Location (XPath):</source>
+        <translation>本文の位置 (XPath):</translation>
+    </message>
+    <message>
+        <source>Excerpt (feed content)</source>
+        <translation>抜粋（フィードの内容）</translation>
+    </message>
+    <message>
+        <source>Full text (from the web page)</source>
+        <translation>全文（記事ページから取得）</translation>
+    </message>
+    <message>
+        <source>Delete only the full text of articles older than (days):</source>
+        <translation>次の日数より古い記事の全文だけを削除する:</translation>
+    </message>
+    <message>
+        <source>The articles themselves are kept. The full text is retrieved again when an article is opened. Starred articles keep their full text.</source>
+        <translation>記事そのものは残ります。全文は、記事を開いたときに取得し直します。スター付きの記事の全文は残します。</translation>
+    </message>
+    <message>
+        <source>Deleted the full text of %1 articles</source>
+        <translation>%1件の記事の全文を削除しました</translation>
+    </message>
+    <message>
+        <source>The article has no link to a web page.</source>
+        <translation>記事にウェブページへのリンクがありません。</translation>
+    </message>
+    <message>
+        <source>The site requires browser verification.</source>
+        <translation>サイトがブラウザでの認証を求めています。</translation>
+    </message>
+    <message>
+        <source>The page is too large.</source>
+        <translation>ページが大きすぎます。</translation>
+    </message>
+    <message>
+        <source>The site returned an error (HTTP %1).</source>
+        <translation>サイトがエラーを返しました (HTTP %1)。</translation>
+    </message>
+    <message>
+        <source>The page could not be retrieved: %1</source>
+        <translation>ページを取得できませんでした: %1</translation>
+    </message>
+    <message>
+        <source>The page redirected to an address that cannot be opened.</source>
+        <translation>開けないアドレスに転送されました。</translation>
+    </message>
+    <message>
+        <source>The link is not a web page.</source>
+        <translation>リンク先がウェブページではありません。</translation>
+    </message>
+    <message>
+        <source>The article text could not be found on the page.</source>
+        <translation>ページから本文を見つけられませんでした。</translation>
+    </message>
+</context>
+<context>
     <name>ImageBlock</name>
     <message>
         <source>Do not load images from these domains (one per line):</source>

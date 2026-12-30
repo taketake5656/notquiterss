@@ -8,6 +8,11 @@ HEADERS += \
     $$PWD/duplicates/duplicatenews.h \
     $$PWD/duplicates/duplicateoption.h \
     $$PWD/exstore.h \
+    $$PWD/fulltext/articleextractor.h \
+    $$PWD/fulltext/fulltext.h \
+    $$PWD/fulltext/fulltextcleanup.h \
+    $$PWD/fulltext/fulltextfetcher.h \
+    $$PWD/fulltext/fulltextstore.h \
     $$PWD/imageblock.h \
     $$PWD/imagehosts.h \
     $$PWD/jpdefaults.h \
@@ -26,6 +31,11 @@ SOURCES += \
     $$PWD/duplicates/duplicatenews.cpp \
     $$PWD/duplicates/duplicateoption.cpp \
     $$PWD/exstore.cpp \
+    $$PWD/fulltext/articleextractor.cpp \
+    $$PWD/fulltext/fulltext.cpp \
+    $$PWD/fulltext/fulltextcleanup.cpp \
+    $$PWD/fulltext/fulltextfetcher.cpp \
+    $$PWD/fulltext/fulltextstore.cpp \
     $$PWD/imageblock.cpp \
     $$PWD/imagehosts.cpp \
     $$PWD/jpdefaults.cpp \

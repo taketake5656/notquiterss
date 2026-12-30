@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "jp/jpdefaults.h"
+
+#include "preferences/settings.h"
+
+#include <QApplication>
+#include <QFontDatabase>
+
+namespace {
+const char familyKey[] = "JP/uiFontFamily";
+const char sizeKey[] = "JP/uiFontSize";
+
+QFont systemFont()
+{
+  // applyUiFont() で変更する前の、OS標準のフォント
+  static const QFont font = QApplication::font();
+  return font;
+}
+}
+
+QFont JpDefaults::defaultUiFont()
+{
+  QFont font = systemFont();
+#ifdef Q_OS_WIN
+  // 日本語環境の標準のYu Gothic UIは、小さいサイズでは字幅が狭く読みにくい
+  const QString family = QStringLiteral("Meiryo UI");
+  if (QFontDatabase::families().contains(family)) font.setFamily(family);
+#endif
+  return font;
+}
+
+void JpDefaults::applyUiFont()
+{
+  QFont font = defaultUiFont();
+  Settings settings;
+  const QString family = settings.value(familyKey).toString();
+  const int size = settings.value(sizeKey).toInt();
+  if (!family.isEmpty()) font.setFamily(family);
+  if (size > 0) font.setPointSize(size);
+  QApplication::setFont(font);
+}
+
+void JpDefaults::setUiFont(const QFont &font)
+{
+  const QFont current = QApplication::font();
+  if (font.family() == current.family() && font.pointSize() == current.pointSize()) return;
+  const QFont fallback = defaultUiFont();
+  Settings settings;
+  if (font.family() == fallback.family() && font.pointSize() == fallback.pointSize()) {
+    settings.remove(familyKey);
+    settings.remove(sizeKey);
+  } else {
+    settings.setValue(familyKey, font.family());
+    settings.setValue(sizeKey, font.pointSize());
+  }
+  applyUiFont();
+}

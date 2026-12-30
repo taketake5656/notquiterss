@@ -305,6 +305,7 @@ RCC_DIR = $${BUILD_DIR}/rcc
 }
 include(3rdparty/sqlite.pri)
 include(3rdparty/miniaudio.pri)
+include(src/jp/jp.pri)
 
 win32|mac {
   TARGET = $$PROJECT_EXECUTABLE

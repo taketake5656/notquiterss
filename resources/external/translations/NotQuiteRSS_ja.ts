@@ -4174,6 +4174,10 @@ just cleared a huge backlog and want a smaller file on disk.</source>
         <translation>通知のフォント</translation>
     </message>
     <message>
+        <source>Application font</source>
+        <translation>画面全体のフォント</translation>
+    </message>
+    <message>
         <source>Fonts</source>
         <translation>フォント</translation>
     </message>

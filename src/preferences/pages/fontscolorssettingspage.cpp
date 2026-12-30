@@ -2,6 +2,7 @@
 #include "fontscolorssettingspage.h"
 
 #include "app/mainapplication.h"
+#include "jp/jpdefaults.h" // JP:
 #include "mainwindow/mainwindow.h"
 #include "preferences/optionsdialog.h"
 #include "preferences/optionspagebuilder.h"
@@ -133,6 +134,7 @@ FontsColorsSettingsPage::FontsColorsSettingsPage(QWidget *parent,
     QT_TRANSLATE_NOOP("OptionsDialog", "Article title font"),
     QT_TRANSLATE_NOOP("OptionsDialog", "Article text font"),
     QT_TRANSLATE_NOOP("OptionsDialog", "Notification font"),
+    QT_TRANSLATE_NOOP("OptionsDialog", "Application font"), // JP: JpDefaults::uiFontRow
   };
   for (int i = 0; i < int(sizeof(kFontLabels) / sizeof(kFontLabels[0])); ++i) {
     const QString fontTitle = OptionsDialog::tr(kFontLabels[i]);
@@ -359,6 +361,8 @@ void FontsColorsSettingsPage::slotFontChange()
 void FontsColorsSettingsPage::resetFontOption(QTreeWidgetItem *item)
 {
   const int optionId = item->text(0).toInt();
+  // JP: 画面全体のフォントは本家の一覧にない
+  if (optionId == JpDefaults::uiFontRow) return setFontOptionValue(optionId, JpDefaults::defaultUiFont());
   setFontOptionValue(optionId, MainWindow::defaultFontForOption(optionId));
 }
 

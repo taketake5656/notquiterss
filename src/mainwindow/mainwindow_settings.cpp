@@ -33,6 +33,7 @@
 #include "common/common.h"
 #include "app/mainapplication.h"
 #include "preferences/settings.h"
+#include "jp/jpdefaults.h" // JP:
 #include "trayiconcontroller.h"
 #include "feeds/update/updatefeeds.h"
 #include <QDir>
@@ -184,7 +185,7 @@ const MainWindow::SettingBindings::BoolCheckSetting MainWindow::SettingBindings:
   { "markReadClosingTab",       &MainWindow::markReadClosingTab_,       false, OPT_PAGE_WIDGET(feedsPage, markReadClosingTab_),         OptionsDialog::PageFeeds },
   { "markReadMinimize",         &MainWindow::markReadMinimize_,         false, OPT_PAGE_WIDGET(feedsPage, markReadMinimize_),           OptionsDialog::PageFeeds },
   { "alternatingColorsNews",    &MainWindow::alternatingRowColorsNews_, true,  OPT_PAGE_WIDGET(feedsPage, alternatingRowColorsNews_),   OptionsDialog::PageFeeds },
-  { "simplifiedDateTime",       &MainWindow::simplifiedDateTime_,       true,  OPT_PAGE_WIDGET(feedsPage, simplifiedDateTime_),         OptionsDialog::PageFeeds },
+  { "simplifiedDateTime",       &MainWindow::simplifiedDateTime_,       false, OPT_PAGE_WIDGET(feedsPage, simplifiedDateTime_),         OptionsDialog::PageFeeds },
   { "notDeleteStarred",         &MainWindow::notDeleteStarred_,         false, OPT_PAGE_WIDGET(feedsPage, notDeleteStarred_),           OptionsDialog::PageFeeds },
   { "notDeleteLabeled",         &MainWindow::notDeleteLabeled_,         false, OPT_PAGE_WIDGET(feedsPage, notDeleteLabeled_),           OptionsDialog::PageFeeds },
   { "markIdenticalNewsRead",    &MainWindow::markIdenticalNewsRead_,    true,  OPT_PAGE_WIDGET(feedsPage, markIdenticalNewsRead_),      OptionsDialog::PageFeeds },
@@ -248,14 +249,14 @@ const MainWindow::SettingBindings::IntComboSetting MainWindow::SettingBindings::
 };
 
 const MainWindow::SettingBindings::ComboDataSetting MainWindow::SettingBindings::kComboData[] = {
-  { "formatData",     &MainWindow::formatDate_,     "dd.MM.yy",       OPT_PAGE_WIDGET(feedsPage, formatDate_),     OptionsDialog::PageFeeds },
+  { "formatData",     &MainWindow::formatDate_,     "yyyy/MM/dd",     OPT_PAGE_WIDGET(feedsPage, formatDate_),     OptionsDialog::PageFeeds },
   { "formatTime",     &MainWindow::formatTime_,     "hh:mm",          OPT_PAGE_WIDGET(feedsPage, formatTime_),     OptionsDialog::PageFeeds },
   { "mainNewsFilter", &MainWindow::mainNewsFilter_, "filterNewsAll_", OPT_PAGE_WIDGET(feedsPage, mainNewsFilter_), OptionsDialog::PageFeeds },
 };
 
 const MainWindow::SettingBindings::ActionBoolSetting MainWindow::SettingBindings::kActionBool[] = {
   { "mainToolbarLock",      &MainWindow::toolBarLockAct_,          true },
-  { "mainToolbarShow2",     &MainWindow::mainToolbarToggle_,       false },
+  { "mainToolbarShow2",     &MainWindow::mainToolbarToggle_,       true }, // JP: 既定で表示
   { "feedsToolbarShow2",    &MainWindow::feedsToolbarToggle_,      true },
   { "newsToolbarShow",      &MainWindow::newsToolbarToggle_,       true },
   { "categoriesPanelShow",  &MainWindow::categoriesPanelToggle_,   true },
@@ -704,6 +705,7 @@ void MainWindow::initOptionPage(int page)
     selectComboData(p->iconStyle_, AppSettings::iconStyle.get());
     for (int row = 0; row < kFontOptionCount; ++row)
       p->setFontOptionValue(row, fontForOption(row));
+    p->setFontOptionValue(JpDefaults::uiFontRow, qApp->font()); // JP: 画面全体のフォント
     for (int row = 0; row < kColorOptionCount; ++row)
       p->setColorOptionValue(row, colorValueForOption(row), customColorRows_.contains(row));
     break;
@@ -1003,6 +1005,7 @@ void MainWindow::showOptionDlg(int index)
       font.setPointSize(selected.pointSize());
       setFontForOption(row, font);
     }
+    JpDefaults::setUiFont(p->fontOptionValue(JpDefaults::uiFontRow)); // JP:
 
     for (int row = 0; row < kColorOptionCount; ++row) {
       setColorValueForOption(row, p->colorOptionValue(row));

@@ -25,6 +25,7 @@
 #include "network/cookiejar.h"
 #include "database/database.h"
 #include "globals.h"
+#include "jp/jpdefaults.h" // JP:
 #include "network/networkmanager.h"
 #include "preferences/settings.h"
 #include "widgets/appicon.h"
@@ -199,6 +200,7 @@ MainApplication::MainApplication(int &argc, char **argv)
   stepTimer.start();
 
   createSettings();
+  JpDefaults::applyUiFont(); // JP: 警告画面を含む画面全体のフォント
   AppIcon::initialize(AppSettings::iconStyle.get());
   setTranslateApplication();
   const qint64 settingsMs = stepTimer.elapsed();

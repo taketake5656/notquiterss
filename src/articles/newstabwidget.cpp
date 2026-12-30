@@ -33,6 +33,7 @@
 #include "articles/cleanup/newsretention.h"
 #include "articles/rendering/articlecontent.h"
 #include "jp/duplicates/duplicatelist.h" // JP:
+#include "jp/fulltext/fulltext.h" // JP:
 #include <QBuffer>
 #include <QDebug>
 #include <QDir>
@@ -453,6 +454,18 @@ void NewsTabWidget::reloadDisplayedArticle()
     loadNewspaper(RefreshWithPos);
   else if (newsView_->currentIndex().isValid())
     updateArticleView(newsView_->currentIndex(), true);
+}
+
+// JP: 本文が変わった記事を読み込み直す。0ならすべて
+void NewsTabWidget::reloadArticles(int newsId)
+{
+  if (newsId) newspaperCache_.remove(newsId);
+  else newspaperCache_.clear();
+  if (mainWindow_->newsLayout_ != 1 && newsId) {
+    const QModelIndex index = newsView_->currentIndex();
+    if (!index.isValid() || newsModel_->dataField(index.row(), "id").toInt() != newsId) return;
+  }
+  reloadDisplayedArticle();
 }
 
 /** @brief Read settings from ini-file
@@ -1209,6 +1222,7 @@ void NewsTabWidget::deleteNews()
                             batch.ids, {QDateTime::currentDateTime().toString(Qt::ISODate)})
       : execBatchNewsUpdate(NewsRetention::clearArticleSql(), batch.ids);
   if (!updated) return;
+  if (type_ == TabTypeDel) FullText::removeOrphans(newsModel_->database()); // JP:
 
   newsModel_->select();
   refreshAfterRowRemoval(previousRow);
@@ -1252,6 +1266,7 @@ void NewsTabWidget::deleteAllNewsList()
       : execBatchNewsUpdate(NewsRetention::clearArticleSql(), ids);
   if (!updated)
     return;
+  if (type_ == TabTypeDel) FullText::removeOrphans(newsModel_->database()); // JP:
 
   newsModel_->select();
   while (newsModel_->canFetchMore()) newsModel_->fetchMore();
@@ -1503,6 +1518,7 @@ void NewsTabWidget::updateArticleView(QModelIndex index, bool preservePosition)
         .arg(newsIdInt).arg(totalMs).arg(prepareMs).arg(setHtmlMs)
         .arg(htmlStr.size()).arg(wasCached ? 1 : 0);
   }
+  FullText::articleShown(this, newsIdInt, baseUrl, newsModel_->dataField(row, "title").toString()); // JP:
 }
 
 void NewsTabWidget::retryNewspaper(quint64 request, int refresh)
@@ -2269,6 +2285,7 @@ void NewsTabWidget::updateActionStates()
   const bool hasArticle = supportsArticles() &&
       articleView_ && !articleView_->document()->isEmpty();
   mainWindow_->updateNewsActionStates(hasSelection, canApplyBulkAction(), hasArticle);
+  FullText::updateAction(this, hasSelection); // JP:
 }
 //-----------------------------------------------------------------------------
 int NewsTabWidget::getUnreadCount(QString countString)

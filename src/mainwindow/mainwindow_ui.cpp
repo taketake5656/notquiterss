@@ -27,6 +27,7 @@
 #include "preferences/settings.h"
 #include "sharing/shareservice.h"
 #include "jp/duplicates/duplicatelist.h" // JP:
+#include "jp/fulltext/fulltext.h" // JP:
 #include "statusbarcontroller.h"
 #include "trayiconcontroller.h"
 #ifdef NQRSS_ENABLE_DONATE_BUTTON
@@ -655,6 +656,7 @@ void MainWindow::createActions()
       this->addAction(action);
     this->*(spec.member) = action;
   }
+  FullText::createAction(this); // JP: 抜粋と全文の切り替え
 
 #ifdef Q_OS_MACOS
   // Assign roles before menu insertion, independently of translated captions.
@@ -1067,6 +1069,7 @@ void MainWindow::createMenu()
 
   browserMenu_ = new QMenu(this);
   browserMenu_->addAction(autoLoadImagesToggle_);
+  FullText::addMenuAction(this, browserMenu_); // JP:
   browserMenu_->addMenu(browserZoomMenu_);
   browserMenu_->addSeparator();
   browserMenu_->addAction(printAct_);

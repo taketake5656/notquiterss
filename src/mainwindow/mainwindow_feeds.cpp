@@ -39,6 +39,7 @@
 #include "preferences/settings.h"
 #include "jp/migration/migrationdialog.h" // JP:
 #include "jp/webview/browserfeeds.h"
+#include "jp/fulltext/fulltext.h" // JP:
 #include "statusbarcontroller.h"
 #include "trayiconcontroller.h"
 #include "feeds/update/feeddate.h"
@@ -487,6 +488,7 @@ void MainWindow::slotUpdateFeed(int feedId, bool changed, int newCount, bool fin
     emit signalNextUpdate(finish);
     return;
   }
+  FullText::feedUpdated(feedId); // JP: 更新時に全文を取得するフィード
 
   if (currentNewsTab) {
     if (currentNewsTab->type_ == NewsTabWidget::TabTypeFeed) {
@@ -1494,6 +1496,8 @@ void MainWindow::clearDeleted()
     QMessageBox::warning(this, windowTitle(), error);
     return;
   }
+
+  FullText::removeOrphans(db_); // JP:
 
   if (currentNewsTab->type_ == NewsTabWidget::TabTypeDel) {
     currentNewsTab->newsModel_->select();

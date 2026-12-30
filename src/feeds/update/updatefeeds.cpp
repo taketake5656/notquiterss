@@ -34,6 +34,7 @@
 #include "database/database.h"
 #include "preferences/settings.h"
 #include "jp/webview/browserfeeds.h"
+#include "jp/fulltext/fulltextcleanup.h" // JP:
 
 #include <QDebug>
 #include <QElapsedTimer>
@@ -1287,6 +1288,7 @@ bool UpdateObject::cleanUpArticles(bool isShutdown, const QStringList &feedsIdLi
     if (isShutdown && cleanUpDeleted) {
       if (!execute(NewsRetention::purgeDeletedSql())) return false;
     }
+    if (!FullTextCleanup::run(q, settings, feedsIdList, isShutdown)) return queryError(q); // JP:
     if (!isShutdown) {
       if (!execute("SELECT count(id) FROM news WHERE deleted < 2")) return false;
       if (!q.next()) return queryError(q);

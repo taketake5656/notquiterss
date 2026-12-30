@@ -27,6 +27,7 @@
 #include "feedhealth.h"
 #include "preferences/optionspagebuilder.h"
 #include "widgets/reorderabletreecontroller.h"
+#include "jp/fulltext/fulltext.h" // JP:
 
 #include <QTimer>
 #include <QTextBlockFormat>
@@ -88,6 +89,15 @@ FeedPropertiesDialog::FeedPropertiesDialog(bool isFeed, QWidget *parent, bool bu
       if (i < bulkEditors_.size() - 2) layout->addStretch();
       pages->addWidget(page);
     }
+    // JP: 抜粋と全文。本家の番号を変えないよう、最後に加える
+    bulkAction_->addItem(FullText::bulkActionName());
+    bulkFullText_ = FullText::createBulkEditor();
+    auto *fullTextPage = new QWidget();
+    auto *fullTextLayout = new QVBoxLayout(fullTextPage);
+    fullTextLayout->setContentsMargins(0, 0, 0, 0);
+    fullTextLayout->addWidget(bulkFullText_);
+    fullTextLayout->addStretch();
+    pages->addWidget(fullTextPage);
     actionsLayout->addWidget(pages, 1);
 //    auto *targets = new QGroupBox(tr("Feeds and folders"));
     auto *targets = new QGroupBox();
@@ -902,6 +912,9 @@ FeedBulkSettings::Changes FeedPropertiesDialog::bulkChanges()
     break;
   case 6:
     changes.columns = columnSettings();
+    break;
+  case 8: // JP:
+    changes.fullText = bulkFullText_->currentIndex() == 1;
     break;
   default:
     break;

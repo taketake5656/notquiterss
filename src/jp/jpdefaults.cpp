@@ -38,6 +38,8 @@ void JpDefaults::applyUiFont()
   if (!family.isEmpty()) font.setFamily(family);
   if (size > 0) font.setPointSize(size);
   QApplication::setFont(font);
+  // スタイルシートを使用中の部品には、再設定するまで新しいフォントが伝わらない
+  if (!qApp->styleSheet().isEmpty()) qApp->setStyleSheet(qApp->styleSheet());
 }
 
 void JpDefaults::setUiFont(const QFont &font)

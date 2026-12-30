@@ -845,6 +845,8 @@ void MainApplication::applyApplicationStyle(const QString &id)
   const QString sheet = AppIcon::styleSheet(ApplicationStyles::styleSheet(selected, palette()));
   const qint64 sheetEndNs = timer.nsecsElapsed();
   setStyleSheet(sheet);
+  // JP: スタイルの設定時に、Qtがメニューなどのフォントを Windows の標準に戻すため
+  JpDefaults::applyUiFont();
   const qint64 applyEndNs = timer.nsecsElapsed();
   Settings().setValue("Settings/theme", selected.id);
   const qint64 totalNs = timer.nsecsElapsed();

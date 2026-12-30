@@ -33,6 +33,8 @@
 #include "articles/feedreadstate.h"
 #include "articles/cleanup/newsretention.h"
 #include "preferences/settings.h"
+#include "jp/duplicates/duplicatenews.h" // JP:
+#include "jp/duplicates/duplicateoption.h" // JP:
 #include "jp/webview/feedbody.h" // JP:
 
 #include <QDebug>
@@ -787,6 +789,14 @@ void ParseObject::insertParsedNews(const ParsedNewsItem &newsItem, const QString
     }
     if (!checkQuery(!q.lastError().isValid(), q)) return;
     q.finish();
+  }
+  // JP: すでに読んだ記事の重複は既読で追加する
+  if (!read && DuplicateOption::isEnabled() && DuplicateOption::marksRead()) {
+    DuplicateNews::Article article;
+    article.feedId = parseFeedId_;
+    article.link = newsItem.link;
+    article.title = newsItem.title;
+    read = DuplicateNews::isAlreadyRead(q, article, feedUrl, homepage);
   }
 
   if (!checkQuery(q.prepare(QStringLiteral(

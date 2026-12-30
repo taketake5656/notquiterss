@@ -21,6 +21,8 @@
 #include <utility>
 #include "database/database.h"
 #include "feeds/feedcounters.h"
+#include "jp/duplicates/duplicatenews.h" // JP:
+#include "jp/duplicates/duplicateoption.h" // JP:
 #include "mainwindow/mainwindow.h"
 #include <QQueue>
 #include <mutex>
@@ -385,7 +387,10 @@ void FeedReadState::applyRead(int readType, int feedId, int idException, const Q
       if (articleToMarkRead <= 0 || (beforeId && articleToMarkRead >= beforeId)) return true;
       if (!q.prepare(QStringLiteral("UPDATE news SET read=2 WHERE id=?"))) return false;
       q.addBindValue(articleToMarkRead);
-      return q.exec();
+      if (!q.exec()) return false;
+      // JP: 同じ範囲の重複も既読にする
+      return !DuplicateOption::isEnabled() || !DuplicateOption::marksRead() ||
+          DuplicateNews::markSameRead(q, articleToMarkRead, scope);
     }, &error)) return failed();
 
     slotRecountFeedCounts(feedId);

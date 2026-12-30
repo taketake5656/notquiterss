@@ -36,6 +36,8 @@
 #include "jp/jpdefaults.h" // JP:
 #include "jp/articlestyleoption.h" // JP:
 #include "jp/imageblock.h" // JP:
+#include "jp/duplicates/duplicatelist.h" // JP:
+#include "jp/duplicates/duplicateoption.h" // JP:
 #include "trayiconcontroller.h"
 #include "feeds/update/updatefeeds.h"
 #include <QDir>
@@ -966,6 +968,9 @@ void MainWindow::showOptionDlg(int index)
 
   if (optionsDialog_->isPageSaveEligible(OptionsDialog::PageFeeds)) {
     auto *p = optionsDialog_->feedsPage();
+    // JP: 残りの設定を保存してから、一覧をまとめ直す
+    if (DuplicateOption::saveOption(p))
+      QTimer::singleShot(0, this, [this] { DuplicateList::refreshAll(this); });
     updateFeedsStartUp = p->updateFeedsStartUp_->isChecked();
     openingFeedAction_ = p->getOpeningFeed();
     openArticleOnFeedSelection_ = p->openArticleOnFeedSelection_->isChecked();

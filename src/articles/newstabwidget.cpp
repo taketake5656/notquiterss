@@ -32,6 +32,7 @@
 #include "sharing/shareservice.h"
 #include "articles/cleanup/newsretention.h"
 #include "articles/rendering/articlecontent.h"
+#include "jp/duplicates/duplicatelist.h" // JP:
 #include <QBuffer>
 #include <QDebug>
 #include <QDir>
@@ -236,6 +237,7 @@ void NewsTabWidget::createNewsList()
   newsView_->setHeader(newsHeader_);
 
   newsHeader_->init();
+  DuplicateList::attach(this); // JP: 重複記事のまとめ
 
   newsToolBar_ = new QToolBar(this);
   newsToolBar_->setObjectName("newsToolBar");
@@ -340,6 +342,7 @@ void NewsTabWidget::showContextMenuNews(const QPoint &pos)
   menu.addSeparator();
   menu.addAction(mainWindow_->openInExternalBrowserAct_);
   menu.addSeparator();
+  DuplicateList::addContextMenuAction(this, menu); // JP:
   menu.addAction(mainWindow_->markNewsRead_);
   menu.addAction(mainWindow_->markAllNewsRead_);
   menu.addSeparator();
@@ -825,6 +828,7 @@ void NewsTabWidget::slotSetItemRead(QModelIndex index, int read)
   int newsId = newsModel_->dataField(index.row(), "id").toInt();
 
   if (read == 1) {
+    DuplicateList::markRead(this, {newsId}); // JP:
     const bool clearNew = newsModel_->dataField(index.row(), "new").toInt() == 1;
     if (clearNew) {
       newsModel_->setData(
@@ -1040,6 +1044,7 @@ void NewsTabWidget::markNewsRead()
     revertAndRefreshNewsModel();
     return;
   }
+  if (markRead) DuplicateList::markRead(this, updatedIds); // JP:
   notifyFeedsUpdated(feedIds);
   newsView_->viewport()->update();
 
@@ -1092,6 +1097,7 @@ void NewsTabWidget::markAllNewsRead()
     return;
   }
 
+  DuplicateList::markRead(this, updatedIds); // JP:
   const int currentRow = newsView_->currentIndex().row();
 
   newsModel_->select();
@@ -1195,8 +1201,9 @@ void NewsTabWidget::deleteNews()
   if (!access.owns_lock()) return;
 
   const int previousRow = indexes.first().row();
-  const SelectedBatch batch = collectNewsBatch(indexes, type_ != TabTypeDel);
+  SelectedBatch batch = collectNewsBatch(indexes, type_ != TabTypeDel);
   if (batch.ids.isEmpty()) return;
+  DuplicateList::addToDelete(this, batch.ids, batch.feedIds); // JP:
   const bool updated = (type_ != TabTypeDel)
       ? execBatchNewsUpdate(QStringLiteral("UPDATE news SET new=0, read=2, deleted=1, deleteDate=?"),
                             batch.ids, {QDateTime::currentDateTime().toString(Qt::ISODate)})
@@ -1237,6 +1244,7 @@ void NewsTabWidget::deleteAllNewsList()
   }
 
   if (ids.isEmpty()) return;
+  DuplicateList::addToDelete(this, ids, feedIds); // JP:
 
   const bool updated = (type_ != TabTypeDel)
       ? execBatchNewsUpdate(QStringLiteral("UPDATE news SET new=0, read=2, deleted=1, deleteDate=?"),
@@ -1743,6 +1751,7 @@ void NewsTabWidget::openInExternalBrowserNews()
         newsModel_->setData(newsModel_->index(index.row(), newCol), 0);
         newsModel_->setData(newsModel_->index(index.row(), readCol), 1);
       }
+      DuplicateList::markRead(this, unreadIds); // JP:
       notifyFeedsUpdated(feedIds);
       newsView_->viewport()->update();
     }
@@ -1754,6 +1763,7 @@ void NewsTabWidget::openInExternalBrowserNews()
 void NewsTabWidget::setNewsLayout()
 {
   if (type_ >= TabTypeDownloads) return;
+  DuplicateList::refresh(this); // JP: 新聞形式ではまとめない
 
   switch (mainWindow_->newsLayout_) {
   case 1:

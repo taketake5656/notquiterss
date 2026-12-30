@@ -26,6 +26,7 @@
 #include "projectmetadata.h"
 #include "preferences/settings.h"
 #include "sharing/shareservice.h"
+#include "jp/duplicates/duplicatelist.h" // JP:
 #include "statusbarcontroller.h"
 #include "trayiconcontroller.h"
 #ifdef NQRSS_ENABLE_DONATE_BUTTON
@@ -954,6 +955,7 @@ void MainWindow::createMenu()
   viewMenu_->addMenu(layoutMenu_);
   viewMenu_->addMenu(browserPositionMenu_);
   viewMenu_->addMenu(styleMenu_);
+  DuplicateList::addViewMenuAction(this, viewMenu_); // JP:
   viewMenu_->addSeparator();
   viewMenu_->addAction(stayOnTopAct_);
 #ifdef HAVE_X11

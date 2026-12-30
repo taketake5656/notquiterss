@@ -244,6 +244,7 @@ void MainWindow::setFeedRead(int type, int feedId, FeedReedType feedReadType,
     for (int i = cnt-1; i >= 0; --i) {
       int newsId = widgetTab->newsModel_->index(i, widgetTab->newsModel_->fieldIndex("id")).data().toInt();
       idNewsList.append(newsId);
+      idNewsList.append(widgetTab->newsModel_->duplicates_.hiddenIds(newsId)); // JP:
     }
     for (int i = 0; i < stackedWidget_->count(); i++) {
       NewsTabWidget *widget = static_cast<NewsTabWidget *>(stackedWidget_->widget(i));

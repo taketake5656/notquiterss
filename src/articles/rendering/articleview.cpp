@@ -25,6 +25,7 @@
 #include "jp/articlestyle.h" // JP:
 #include "jp/articlestyleoption.h" // JP:
 #include "jp/imageblock.h" // JP:
+#include "jp/imagefit.h" // JP:
 
 #include <QAbstractTextDocumentLayout>
 #include <QBuffer>
@@ -643,6 +644,12 @@ void ArticleView::scaleImageCursor(QTextCursor &cursor, const QTextCharFormat &f
   }
   else if (w <= 0) w = h * pixels.width() / qMax(1, pixels.height());
   else if (h <= 0) h = w * pixels.height() / qMax(1, pixels.width());
+  // JP: 指定と実際の縦横比が違う画像を、ゆがめずに縮小する
+  else if (imagesCache_.contains(QUrl(image.name()))) {
+    const QSizeF fitted = ImageFit::keepAspect(QSizeF(w, h), pixels.size());
+    w = fitted.width();
+    h = fitted.height();
+  }
   // JP: 読み込めなかった画像は、印の大きさにする
   if (failed_.contains(QUrl(image.name())) && (w > pixels.width() || h > pixels.height())) {
     w = pixels.width();

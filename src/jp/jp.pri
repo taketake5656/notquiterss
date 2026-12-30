@@ -14,6 +14,7 @@ HEADERS += \
     $$PWD/fulltext/fulltextfetcher.h \
     $$PWD/fulltext/fulltextstore.h \
     $$PWD/imageblock.h \
+    $$PWD/imagefit.h \
     $$PWD/imagehosts.h \
     $$PWD/jpdefaults.h \
     $$PWD/migration/migrationdialog.h \
@@ -37,6 +38,7 @@ SOURCES += \
     $$PWD/fulltext/fulltextfetcher.cpp \
     $$PWD/fulltext/fulltextstore.cpp \
     $$PWD/imageblock.cpp \
+    $$PWD/imagefit.cpp \
     $$PWD/imagehosts.cpp \
     $$PWD/jpdefaults.cpp \
     $$PWD/migration/migrationdialog.cpp \

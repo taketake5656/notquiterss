@@ -443,6 +443,11 @@ void AddFeedWizard::failed(const QString &message)
   urlFeedEditChanged(urlFeedEdit_->text());
   textWarning->setText(message);
   warningWidget_->setVisible(true);
+  // JP: 長いエラーが途中で切れないよう、レイアウトの確定後に不足分だけ高さを広げる
+  QTimer::singleShot(0, this, [this] {
+    const int missing = textWarning->heightForWidth(textWarning->width()) - textWarning->height();
+    if (missing > 0) resize(width(), height() + missing);
+  });
 }
 
 void AddFeedWizard::getUrlDone(int result, int id, QString, QString error, QByteArray data,

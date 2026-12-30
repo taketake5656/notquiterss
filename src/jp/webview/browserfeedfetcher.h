@@ -67,6 +67,8 @@ private:
               const QString &codecName = {});
   void received(const WebViewResponse &response);
   void receivedImage(const WebViewResponse &response);
+  void waitForChallenge();
+  void requireVerification();
   void cancelImages();
   static bool contains(const QList<QUrl> &sites, const QUrl &url);
   static void removeSite(QList<QUrl> &sites, const QUrl &url);
@@ -81,6 +83,7 @@ private:
   QList<QUrl> blockedImageSites_;     // 画像でも確認画面が出たサイト。認証されるまで接続しない
   Job current_;
   bool busy_ = false;
+  bool waiting_ = false;              // 確認画面が終わるのを待っている
   bool closed_ = false;
   bool clearing_ = false;
   QHash<int, Body> prefetched_;

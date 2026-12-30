@@ -415,6 +415,10 @@ Your current database will not be changed. Pre-upgrade safety backups always rem
         <translation>接続しています…</translation>
     </message>
     <message>
+        <source>Waiting for browser verification…</source>
+        <translation>ブラウザの確認が終わるのを待っています…</translation>
+    </message>
+    <message>
         <source>Browser verification is required again. Right-click the feed and choose &quot;Verify in Browser&quot;.</source>
         <translation>ブラウザでの認証がもう一度必要です。フィードを右クリックして「ブラウザで認証」を選んでください。</translation>
     </message>

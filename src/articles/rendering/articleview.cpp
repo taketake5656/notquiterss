@@ -22,6 +22,8 @@
 #include "articleimages.h"
 #include "lanczosscaler.h"
 #include "preferences/settings.h"
+#include "jp/articlestyle.h" // JP:
+#include "jp/articlestyleoption.h" // JP:
 #include "jp/imageblock.h" // JP:
 
 #include <QAbstractTextDocumentLayout>
@@ -182,8 +184,10 @@ void ArticleView::beginArticles() {
 QString ArticleView::prepareArticle(const QString &html, const QUrl &base, const QString &prefix,
                                     bool enabled, QSet<QUrl> *allowedUrls) {
   QSet<QUrl> urls;
+  ArticleStyle style(palette().color(QPalette::Text), palette().color(QPalette::Base)); // JP:
   const QString result = ArticleContent::sanitize(html, base, prefix, enabled, &urls,
-                                                  &ImageBlock::isBlocked); // JP:
+                                                  &ImageBlock::isBlocked, // JP:
+                                                  ArticleStyleOption::isEnabled() ? &style : nullptr);
   allowImages(urls);
   if (allowedUrls) *allowedUrls = urls;
   ArticleImages::trace(QString("article %1 images-enabled=%2 allowed-images=%3")

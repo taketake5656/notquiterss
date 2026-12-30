@@ -18,6 +18,7 @@
 * ============================================================ */
 #include "articlecontent.h"
 #include "projectmetadata.h"
+#include "jp/articlestyler.h" // JP:
 
 #include <libxml/HTMLparser.h>
 #include <iterator>
@@ -126,6 +127,7 @@ struct Writer {
   QSet<QUrl> *images;
   int nodes;
   bool (*isBlocked)(const QUrl &) = nullptr; // JP:
+  ArticleStyler *styler = nullptr; // JP:
   Writer(const QUrl &b, const QString &p, bool enabled, QSet<QUrl> *allowed)
     : base(b), prefix(p), imagesEnabled(enabled), images(allowed), nodes(0) {}
   QString render(xmlNode *node, int depth = 0) {
@@ -167,6 +169,7 @@ struct Writer {
         continue;
       }
       if (drop.contains(tag)) continue;
+      if (styler && tag == "font") tag = "span"; // JP: 文字色だけを使う
       if (!allowed.contains(tag)) {
         out += render(node->children, depth + 1);
         continue;
@@ -212,10 +215,23 @@ struct Writer {
         }
         if (!value.isEmpty()) attributes += attribute(name, value);
       }
-      const QString style = safeStyle(attr(node, "style"));
+      QString style = safeStyle(attr(node, "style"));
+      // JP: 記事が指定した色と枠
+      ArticleStyler::Element styled;
+      const bool stylable = styler && tag != "img" && tag != "br" && tag != "hr";
+      if (stylable) {
+        styled = styler->open(tag, attr(node, "style"), attr(node, "color"), attr(node, "bgcolor"),
+                              attr(node, "align"));
+        style += styled.css;
+        out += styled.before;
+      }
       if (tag != "img" && !style.isEmpty()) attributes += attribute("style", style);
       out += "<" + tag + attributes + ">";
       if (tag != "img" && tag != "br" && tag != "hr") out += render(node->children, depth + 1) + "</" + tag + ">";
+      if (stylable) { // JP:
+        styler->close();
+        out += styled.after;
+      }
     }
     return out;
   }
@@ -269,7 +285,7 @@ bool ArticleContent::isRemoteImage(const QUrl &url) {
 }
 QString ArticleContent::sanitize(const QString &html, const QUrl &baseUrl, const QString &anchorPrefix,
                                 bool loadImages, QSet<QUrl> *images,
-                                bool (*isBlocked)(const QUrl &)) {
+                                bool (*isBlocked)(const QUrl &), ArticleStyler *styler) {
   const QByteArray bytes = html.toUtf8();
   if (bytes.size() > 4 * 1024 * 1024) return QStringLiteral("<p>Article is too large to display. Open the original article externally.</p>");
   // NONET, no DTD loading/entity substitution, and libxml's normal parser limits.
@@ -278,6 +294,7 @@ QString ArticleContent::sanitize(const QString &html, const QUrl &baseUrl, const
   if (!doc) return html.toHtmlEscaped();
   Writer writer(baseUrl, anchorPrefix, loadImages, images);
   writer.isBlocked = isBlocked; // JP:
+  writer.styler = styler; // JP:
   const QString result = writer.render(xmlDocGetRootElement(doc));
   xmlFreeDoc(doc);
   return result;

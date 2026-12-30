@@ -295,6 +295,17 @@
     </message>
 </context>
 <context>
+    <name>ArticleStyle</name>
+    <message>
+        <source>Show colors and borders specified by articles</source>
+        <translation>記事が指定した色と枠を表示する</translation>
+    </message>
+    <message>
+        <source>Text colors that are hard to read against the background are ignored.</source>
+        <translation>背景と見分けにくい文字色は使いません。</translation>
+    </message>
+</context>
+<context>
     <name>AuthenticationDialog</name>
     <message>
         <source>Save password</source>

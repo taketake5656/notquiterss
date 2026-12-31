@@ -273,7 +273,8 @@ void BrowserFeedFetcher::requireVerification()
   });
   blocked_.insert(job.feedId, job.url);
   finish(RequestFeed::BrowserVerification,
-         tr("Browser verification is required again. Right-click the feed and choose \"Verify in Browser\"."));
+         tr("Browser verification is required again. Click the warning mark, or right-click the feed and "
+            "choose \"Verify in Browser\"."));
   if (first) emit verificationNeeded(job.feedId, job.url);
 }
 

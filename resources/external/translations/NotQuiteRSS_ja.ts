@@ -430,8 +430,8 @@ Your current database will not be changed. Pre-upgrade safety backups always rem
         <translation>ブラウザの確認が終わるのを待っています…</translation>
     </message>
     <message>
-        <source>Browser verification is required again. Right-click the feed and choose &quot;Verify in Browser&quot;.</source>
-        <translation>ブラウザでの認証がもう一度必要です。フィードを右クリックして「ブラウザで認証」を選んでください。</translation>
+        <source>Browser verification is required again. Click the warning mark, or right-click the feed and choose &quot;Verify in Browser&quot;.</source>
+        <translation>ブラウザでの認証がもう一度必要です。警告マークを押すか、フィードを右クリックして「ブラウザで認証」を選んでください。</translation>
     </message>
     <message>
         <source>Feed exceeds the %1 MiB size limit.</source>
@@ -457,8 +457,8 @@ Your current database will not be changed. Pre-upgrade safety backups always rem
         <translation>認証が必要です</translation>
     </message>
     <message>
-        <source>%1 requires browser verification again. Right-click the feed and choose &quot;Verify in Browser&quot;.</source>
-        <translation>%1 で、ブラウザでの認証がもう一度必要です。フィードを右クリックして「ブラウザで認証」を選んでください。</translation>
+        <source>%1 requires browser verification again. Click the warning mark of the feed.</source>
+        <translation>%1 で、ブラウザでの認証がもう一度必要です。フィードの警告マークを押してください。</translation>
     </message>
     <message>
         <source>%1 requires browser verification again. Click here to open the verification window.</source>
@@ -467,10 +467,10 @@ Your current database will not be changed. Pre-upgrade safety backups always rem
     <message>
         <source>%1 is blocking access to this feed until you complete browser verification.
 
-Right-click the feed and choose &quot;Verify in Browser&quot;.</source>
+Click the warning mark of the feed, or right-click the feed and choose &quot;Verify in Browser&quot;.</source>
         <translation>%1 により、ブラウザでの認証が済むまでこのフィードを取得できません。
 
-フィードを右クリックして「ブラウザで認証」を選んでください。</translation>
+フィードの警告マークを押すか、フィードを右クリックして「ブラウザで認証」を選んでください。</translation>
     </message>
     <message>
         <source>%1 requires browser verification.

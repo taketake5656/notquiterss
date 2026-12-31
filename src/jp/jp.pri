@@ -25,6 +25,7 @@ HEADERS += \
     $$PWD/webview/browserfeeds.h \
     $$PWD/webview/feedbody.h \
     $$PWD/webview/verificationdialog.h \
+    $$PWD/webview/verificationmark.h \
     $$PWD/webview/webviewsession.h \
     $$PWD/wizardbackbutton.h
 SOURCES += \
@@ -52,6 +53,7 @@ SOURCES += \
     $$PWD/webview/browserfeeds.cpp \
     $$PWD/webview/feedbody.cpp \
     $$PWD/webview/verificationdialog.cpp \
+    $$PWD/webview/verificationmark.cpp \
     $$PWD/webview/webviewsession.cpp
 
 # 認証用ブラウザ（WebView2）。ローダのDLLは実行時に読み込む

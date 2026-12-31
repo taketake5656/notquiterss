@@ -2,21 +2,31 @@
 #include "browserfeeds.h"
 
 #include "browserfeedfetcher.h"
+#include "feedbody.h"
 #include "verificationdialog.h"
+#include "verificationmark.h"
 #include "webviewsession.h"
 #include "app/mainapplication.h"
 #include "articles/rendering/articleview.h"
+#include "feeds/feedhealth.h"
 #include "feeds/feedpropertiesdialog.h"
+#include "feeds/feedsmodel.h"
+#include "feeds/feedsview.h"
 #include "feeds/update/requestfeed.h"
 #include "mainwindow/mainwindow.h"
 #include "widgets/databaseui.h"
 
+#include <QAbstractProxyModel>
 #include <QCheckBox>
 #include <QCoreApplication>
+#include <QDebug>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPointer>
 #include <QPushButton>
+#include <QSqlDatabase>
+#include <QSqlError>
+#include <QSqlQuery>
 #include <QTabWidget>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -44,7 +54,28 @@ void setMode(int feedId, const QString &url, bool webview)
   QTimer::singleShot(50, instance, [feedId, url, webview] { setMode(feedId, url, webview); });
 }
 
-// 登録済みのフィードを認証し、そのまま更新する
+struct Feed { int id = 0; QString url; };
+
+// 同じサイトで認証を待っている、ほかのフィード
+QList<Feed> waitingOnSameSite(int feedId, const QString &url)
+{
+  QList<Feed> feeds;
+  QSqlQuery q(QSqlDatabase::database());
+  if (!q.exec(QStringLiteral("SELECT id, xmlUrl, status FROM feeds WHERE xmlUrl!='' AND disableUpdate=0"))) {
+    qWarning() << "Could not read feeds waiting for verification:" << q.lastError().text();
+    return feeds;
+  }
+  while (q.next()) {
+    const Feed feed{q.value(0).toInt(), q.value(1).toString()};
+    if (feed.id == feedId || !FeedHealth::read(q.value(2).toString()).verification) continue;
+    if (FeedBody::sameSite(feedUrl(feed.url), feedUrl(url)) || FeedBody::sameSite(feedUrl(url), feedUrl(feed.url)))
+      feeds.append(feed);
+  }
+  return feeds;
+}
+
+// 登録済みのフィードを認証し、そのまま更新する。
+// 認証の結果はサイトごとに共有されるので、同じサイトで待っているフィードも続けて更新する
 void verifyFeed(MainWindow *window, int feedId, const QString &url)
 {
   QByteArray data;
@@ -56,10 +87,40 @@ void verifyFeed(MainWindow *window, int feedId, const QString &url)
   if (!access.owns_lock()) return;
   auto *instance = fetcher.load();
   instance->setMode(feedId, url, true);
+  const QList<Feed> others = waitingOnSameSite(feedId, url);
+  for (const Feed &feed : others) instance->setMode(feed.id, feed.url, true);
   access.unlock();
   // 受け取った本文を通常の更新の流れに渡し、解析と状態の更新を共用する
   instance->prefetch(feedId, url, data, codecName);
   emit window->signalGetFeed(feedId, url, QDateTime(), 0, true);
+  for (const Feed &feed : others) emit window->signalGetFeed(feed.id, feed.url, QDateTime(), 0, true);
+}
+
+// 認証待ちのフィードの警告マークを押すと、認証画面を開く
+void attachMark(MainWindow *window)
+{
+  auto *view = window->findChild<FeedsView *>();
+  if (!view) return;
+  const auto source = [view](const QModelIndex &index) {
+    auto *proxy = qobject_cast<QAbstractProxyModel *>(view->model());
+    return proxy ? proxy->mapToSource(index) : QModelIndex();
+  };
+  new VerificationMark(view, [view, source](const QModelIndex &index) {
+    if (index.column() != view->columnIndex("text") || !index.data(FeedHealth::WarningRole).toBool()) return false;
+    const QModelIndex feed = source(index);
+    auto *model = qobject_cast<const FeedsModel *>(feed.model());
+    return model && FeedHealth::read(model->dataField(feed, "status").toString()).verification;
+  }, [window, source](const QModelIndex &index) {
+    const QModelIndex feed = source(index);
+    auto *model = qobject_cast<const FeedsModel *>(feed.model());
+    if (!model) return;
+    const int feedId = model->idByIndex(feed);
+    const QString url = model->dataField(feed, "xmlUrl").toString();
+    // マウスの処理を終えてから開く
+    QTimer::singleShot(0, window, [window, feedId, url] {
+      if (!mainApp->isClosing() && !QApplication::activeModalWidget()) verifyFeed(window, feedId, url);
+    });
+  });
 }
 }
 
@@ -76,6 +137,7 @@ void attach(RequestFeed *requests, MainWindow *window)
   if (!instance) {
     instance = new BrowserFeedFetcher(mainApp);
     fetcher = instance;
+    attachMark(window);
     QObject::connect(window, &MainWindow::quitRequested, instance, &BrowserFeedFetcher::shutdown);
     QObject::connect(window, &MainWindow::signalStopUpdate, instance, &BrowserFeedFetcher::cancelAll);
     QObject::connect(instance, &BrowserFeedFetcher::stageChanged, window, &MainWindow::setFeedProgressStage);
@@ -83,8 +145,8 @@ void attach(RequestFeed *requests, MainWindow *window)
                      [window](int feedId, const QString &url) {
       window->showVerificationNotice(
           text(QT_TRANSLATE_NOOP("BrowserFeeds", "Verification required")),
-          text(QT_TRANSLATE_NOOP("BrowserFeeds", "%1 requires browser verification again. Right-click the feed and "
-                                                 "choose \"Verify in Browser\".")).arg(feedUrl(url).host()),
+          text(QT_TRANSLATE_NOOP("BrowserFeeds", "%1 requires browser verification again. Click the warning mark "
+                                                 "of the feed.")).arg(feedUrl(url).host()),
           text(QT_TRANSLATE_NOOP("BrowserFeeds", "%1 requires browser verification again. Click here to open the "
                                                  "verification window.")).arg(feedUrl(url).host()),
           [window, feedId, url] {
@@ -121,7 +183,7 @@ QString blockedMessage(const QString &provider)
 {
   return text(QT_TRANSLATE_NOOP("BrowserFeeds",
       "%1 is blocking access to this feed until you complete browser verification.\n\n"
-      "Right-click the feed and choose \"Verify in Browser\".")).arg(provider);
+      "Click the warning mark of the feed, or right-click the feed and choose \"Verify in Browser\".")).arg(provider);
 }
 
 bool verify(QWidget *parent, const QString &url, QByteArray &data, QString &codecName)

@@ -279,8 +279,9 @@ QWidget *FeedPropertiesDialog::createGeneralTab()
 
     if (!isFeed_) {
       labelTitleCapt->setText(tr("Folder name:"));
+      folderSchedule_ = updateSchedule; // JP: フォルダでも更新間隔を表示する
       for (QWidget *w : std::initializer_list<QWidget *>{
-               updateSchedule, displayOnStartup, loadTitleButton, selectIconButton_,
+               displayOnStartup, loadTitleButton, selectIconButton_,
                labelURLCapt, editURL, labelHomepageCapt, labelHomepage, starredOn_,
                duplicateNewsMode_, addSingleNewsAnyDateOn_, avoidedOldSingleNewsDateOn_,
                avoidedOldSingleNewsDate_}) {
@@ -1004,6 +1005,48 @@ void FeedPropertiesDialog::setFolderDisabledCounts(int total, int disabled)
   disableUpdate_->setChecked(folderInitiallyDisabled_);
   disableUpdate_->setEnabled(total > 0);
   folderDisabledCount_->setText(tr("%1 of %2 feeds disabled.").arg(disabled).arg(total));
+}
+
+// JP:
+void FeedPropertiesDialog::setFolderSchedule(const FolderSchedule::Summary &summary,
+                                             const FeedBulkSettings::Schedule &fallback)
+{
+  auto *layout = static_cast<QVBoxLayout *>(folderSchedule_->layout());
+  auto *hint = new QLabel(tr("Changing this schedule replaces the update schedules of all %1 feeds in this folder and its subfolders.")
+                          .arg(summary.feeds.size()));
+  hint->setWordWrap(true);
+  layout->addWidget(hint);
+  const FeedBulkSettings::Schedule schedule = summary.common.value_or(fallback);
+  const bool custom = schedule.mode == 1;
+  updateInterval_->setValue(custom ? schedule.interval : fallback.interval);
+  updateIntervalType_->setCurrentIndex((custom ? schedule.unit : fallback.unit) + 1);
+  if (summary.feeds.isEmpty()) {
+    useGlobalUpdate_->setChecked(true);
+    folderSchedule_->hide();
+  } else if (!summary.common) {
+    mixedSchedule_ = new QRadioButton(tr("Feeds have different schedules (keep them)"));
+    layout->insertWidget(0, mixedSchedule_);
+    mixedSchedule_->setChecked(true);
+  } else {
+    (schedule.mode == -1 ? useGlobalUpdate_ : custom ? updateEnable_ : noScheduledUpdates_)->setChecked(true);
+  }
+  initialSchedule_ = scheduleChoice();
+}
+
+// JP:
+FeedBulkSettings::Schedule FeedPropertiesDialog::scheduleChoice() const
+{
+  return {useGlobalUpdate_->isChecked() ? -1 : (updateEnable_->isChecked() ? 1 : 0),
+          updateInterval_->value(), updateIntervalType_->currentIndex() - 1};
+}
+
+// JP:
+std::optional<FeedBulkSettings::Schedule> FeedPropertiesDialog::folderScheduleChange() const
+{
+  if (!initialSchedule_ || (mixedSchedule_ && mixedSchedule_->isChecked())) return std::nullopt;
+  const auto choice = scheduleChoice();
+  if (!mixedSchedule_ && FolderSchedule::same(choice, *initialSchedule_)) return std::nullopt;
+  return choice;
 }
 
 bool FeedPropertiesDialog::folderDisableChanged() const

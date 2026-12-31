@@ -23,6 +23,7 @@
 #include "feedbulksettings.h"
 #include "widgets/lineedit.h"
 #include "widgets/toolbutton.h"
+#include "jp/feedschedule/folderschedule.h" // JP:
 
 //! Feed properties structure
 typedef struct {
@@ -130,6 +131,9 @@ public:
 
   FeedBulkSettings::Columns columnSettings() const;
   FeedBulkSettings::Changes bulkChanges();
+  // JP: フォルダの中の全フィードの更新間隔。変えていなければ空を返す
+  void setFolderSchedule(const FolderSchedule::Summary &summary, const FeedBulkSettings::Schedule &fallback);
+  std::optional<FeedBulkSettings::Schedule> folderScheduleChange() const;
   bool loadBulkTargets(QSqlDatabase db, bool defaultIcons, QString &error);
   QList<int> bulkFeedIds() const;
   QString bulkActionName() const;
@@ -191,6 +195,10 @@ private:
   QRadioButton *noScheduledUpdates_;
   QSpinBox *updateInterval_;
   QComboBox *updateIntervalType_;
+  QGroupBox *folderSchedule_ = nullptr;     // JP:
+  QRadioButton *mixedSchedule_ = nullptr;   // JP: フィードごとに異なる
+  FeedBulkSettings::Schedule scheduleChoice() const; // JP:
+  std::optional<FeedBulkSettings::Schedule> initialSchedule_; // JP:
   QCheckBox *displayOnStartup;
   QCheckBox *starredOn_;
   QCheckBox *duplicateNewsMode_;

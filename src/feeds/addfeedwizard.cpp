@@ -37,6 +37,7 @@
 #include "widgets/toolbutton.h"
 #include "preferences/settings.h"
 #include "jp/webview/browserfeeds.h"
+#include "jp/wizardbackbutton.h" // JP:
 
 #include <QDebug>
 #include <QTimer>
@@ -53,6 +54,7 @@ AddFeedWizard::AddFeedWizard(QWidget *parent, int curFolderId)
   setWindowFlags (windowFlags() & ~Qt::WindowContextHelpButtonHint);
   setWindowTitle(tr("Add Feed"));
   setWizardStyle(QWizard::ModernStyle);
+  WizardBackButton::hide(this); // JP:
   setOptions(QWizard::HaveFinishButtonOnEarlyPages |
              QWizard::NoBackButtonOnStartPage);
 

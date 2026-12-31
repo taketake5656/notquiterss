@@ -54,6 +54,8 @@ private slots:
     QTest::newRow("align left inside") << "<center><div style=\"text-align:left\"><p>x</p></div></center>" << false << "<p>x" << "text-align:center";
     QTest::newRow("align and table") << "<center><table><tr><td><p>x</p></td></tr></table></center>" << false << "<p>x" << "text-align";
     QTest::newRow("unsafe") << span.arg("color:expression(alert(1));background:url(javascript:x)") << false << "x" << "(";
+    QTest::newRow("figure") << "<h2>x</h2><figure><img src=\"a.png\"><figcaption>y</figcaption></figure>" << false << "</h2><div><img" << "<fig";
+    QTest::newRow("figcaption") << "<figure><img src=\"a.png\"><figcaption>y</figcaption></figure>" << false << "<div>y</div></div>" << "<fig";
     QTest::newRow("quote") << "<span style='color:red&quot; onclick=&quot;x'>x</span>" << false << "x" << "onclick";
   }
 

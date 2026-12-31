@@ -281,7 +281,7 @@ void MainWindow::createTray()
         optionsAct_, exitAct_, this);
   connect(statusBarController_, &StatusBarController::updatingChanged,
           trayIconController_, &TrayIconController::setUpdating);
-  connect(trayIcon(), &QSystemTrayIcon::messageClicked, this, &MainWindow::slotShowUpdateAppDlg);
+  connect(trayIcon(), &QSystemTrayIcon::messageClicked, this, &MainWindow::slotTrayMessageClicked); // JP: 通知に合う画面を開く
 
 #ifndef Q_OS_MAC
   connect(trayIcon(), &QSystemTrayIcon::activated, this, &MainWindow::slotActivationTray);

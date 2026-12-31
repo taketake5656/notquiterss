@@ -25,7 +25,8 @@ HEADERS += \
     $$PWD/webview/browserfeeds.h \
     $$PWD/webview/feedbody.h \
     $$PWD/webview/verificationdialog.h \
-    $$PWD/webview/webviewsession.h
+    $$PWD/webview/webviewsession.h \
+    $$PWD/wizardbackbutton.h
 SOURCES += \
     $$PWD/articlestyle.cpp \
     $$PWD/articlestyleoption.cpp \

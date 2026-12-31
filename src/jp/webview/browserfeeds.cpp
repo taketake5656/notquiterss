@@ -43,6 +43,24 @@ void setMode(int feedId, const QString &url, bool webview)
   // 更新処理がDBを使っている間は、少し待ってからやり直す
   QTimer::singleShot(50, instance, [feedId, url, webview] { setMode(feedId, url, webview); });
 }
+
+// 登録済みのフィードを認証し、そのまま更新する
+void verifyFeed(MainWindow *window, int feedId, const QString &url)
+{
+  QByteArray data;
+  QString codecName;
+  if (!BrowserFeeds::verify(window, url, data, codecName)) return;
+  // 確認画面で止まっていた画像を、開いたままの記事に出す
+  for (auto *view : window->findChildren<ArticleView *>()) view->retryFailedImages();
+  auto access = DatabaseUi::tryAccess(window);
+  if (!access.owns_lock()) return;
+  auto *instance = fetcher.load();
+  instance->setMode(feedId, url, true);
+  access.unlock();
+  // 受け取った本文を通常の更新の流れに渡し、解析と状態の更新を共用する
+  instance->prefetch(feedId, url, data, codecName);
+  emit window->signalGetFeed(feedId, url, QDateTime(), 0, true);
+}
 }
 
 namespace BrowserFeeds {
@@ -62,11 +80,18 @@ void attach(RequestFeed *requests, MainWindow *window)
     QObject::connect(window, &MainWindow::signalStopUpdate, instance, &BrowserFeedFetcher::cancelAll);
     QObject::connect(instance, &BrowserFeedFetcher::stageChanged, window, &MainWindow::setFeedProgressStage);
     QObject::connect(instance, &BrowserFeedFetcher::verificationNeeded, window,
-                     [window](int, const QString &url) {
+                     [window](int feedId, const QString &url) {
       window->showVerificationNotice(
           text(QT_TRANSLATE_NOOP("BrowserFeeds", "Verification required")),
           text(QT_TRANSLATE_NOOP("BrowserFeeds", "%1 requires browser verification again. Right-click the feed and "
-                                                 "choose \"Verify in Browser\".")).arg(feedUrl(url).host()));
+                                                 "choose \"Verify in Browser\".")).arg(feedUrl(url).host()),
+          text(QT_TRANSLATE_NOOP("BrowserFeeds", "%1 requires browser verification again. Click here to open the "
+                                                 "verification window.")).arg(feedUrl(url).host()),
+          [window, feedId, url] {
+        // 通知の後で、フィードを削除したか、URLや取得方法を変えたときは開かない
+        auto *current = fetcher.load();
+        if (current && current->accepts(feedId, url)) verifyFeed(window, feedId, url);
+      });
     });
   }
   // 受け手をrequestsにして、その所有スレッドで完了を知らせる
@@ -132,19 +157,7 @@ void addMenuAction(QMenu *menu, MainWindow *window, int feedId, const QString &u
 {
   if (!fetcher.load() || feedId <= 0 || url.isEmpty()) return;
   menu->addAction(text(QT_TRANSLATE_NOOP("BrowserFeeds", "Verify in Browser...")), window, [window, feedId, url] {
-    QByteArray data;
-    QString codecName;
-    if (!verify(window, url, data, codecName)) return;
-    // 確認画面で止まっていた画像を、開いたままの記事に出す
-    for (auto *view : window->findChildren<ArticleView *>()) view->retryFailedImages();
-    auto access = DatabaseUi::tryAccess(window);
-    if (!access.owns_lock()) return;
-    auto *instance = fetcher.load();
-    instance->setMode(feedId, url, true);
-    access.unlock();
-    // 受け取った本文を通常の更新の流れに渡し、解析と状態の更新を共用する
-    instance->prefetch(feedId, url, data, codecName);
-    emit window->signalGetFeed(feedId, url, QDateTime(), 0, true);
+    verifyFeed(window, feedId, url);
   });
   menu->addSeparator();
 }

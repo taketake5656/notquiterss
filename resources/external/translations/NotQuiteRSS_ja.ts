@@ -1721,6 +1721,33 @@ Expired cookies skipped: %1.</source>
     </message>
 </context>
 <context>
+    <name>FeedSort</name>
+    <message>
+        <source>Sort the contents of the folder &quot;%1&quot; by name?</source>
+        <translation>フォルダ「%1」の中を名前順に並び替えますか?</translation>
+    </message>
+    <message>
+        <source>Sort the top level of the feed tree by name?</source>
+        <translation>フィードツリーの一番上の階層を名前順に並び替えますか?</translation>
+    </message>
+    <message>
+        <source>Sort by Name</source>
+        <translation>名前順に並び替え</translation>
+    </message>
+    <message>
+        <source>Folders are placed first, and their contents are not changed. The current order cannot be restored.</source>
+        <translation>フォルダは先頭にまとめ、その中身は変えません。今の順番には戻せません。</translation>
+    </message>
+    <message>
+        <source>Sorting failed</source>
+        <translation>並び替えに失敗しました</translation>
+    </message>
+    <message>
+        <source>Sort Feeds by Name...</source>
+        <translation>フィードを名前順に並び替え...</translation>
+    </message>
+</context>
+<context>
     <name>FeedXml</name>
     <message>
         <source>XML nesting exceeds %1 levels.</source>

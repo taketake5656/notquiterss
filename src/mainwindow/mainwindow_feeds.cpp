@@ -39,6 +39,7 @@
 #include "preferences/settings.h"
 #include "jp/migration/migrationdialog.h" // JP:
 #include "jp/webview/browserfeeds.h"
+#include "jp/feedsort/feedsortmenu.h" // JP:
 #include "jp/fulltext/fulltext.h" // JP:
 #include "statusbarcontroller.h"
 #include "trayiconcontroller.h"
@@ -1097,6 +1098,8 @@ void MainWindow::showContextMenuFeed(const QPoint &pos)
       if (!feedsModel_->isFolder(feed))
         BrowserFeeds::addMenuAction(&menu, this, feedsModel_->idByIndex(feed),
                                     feedsModel_->dataField(feed, "xmlUrl").toString());
+      else
+        FeedSortMenu::addAction(&menu, this, feedsModel_->idByIndex(feed)); // JP: 名前順の並び替え
       menu.addAction(markFeedRead_);
       menu.addSeparator();
       menu.addAction(deleteFeedAct_);
@@ -1109,6 +1112,7 @@ void MainWindow::showContextMenuFeed(const QPoint &pos)
   } else {
     QMenu menu;
     menu.addAction(addAct_);
+    FeedSortMenu::addAction(&menu, this, 0); // JP: 一番上の階層
 
     menu.exec(feedsView_->viewport()->mapToGlobal(pos));
   }

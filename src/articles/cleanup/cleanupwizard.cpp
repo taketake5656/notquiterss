@@ -25,6 +25,7 @@
 #include "feeds/feedselectiontree.h"
 #include "feeds/update/updatefeeds.h"
 #include "jp/fulltext/fulltextcleanup.h" // JP:
+#include "jp/wizardbackbutton.h" // JP:
 
 #include <QDebug>
 #include <QScreen>
@@ -43,6 +44,7 @@ CleanUpWizard::CleanUpWizard(QWidget *parent)
   setWindowFlags (windowFlags() & ~Qt::WindowContextHelpButtonHint);
   setWindowTitle(tr("Clean Up"));
   setWizardStyle(QWizard::ModernStyle);
+  WizardBackButton::hide(this); // JP:
   setOptions(QWizard::NoBackButtonOnStartPage);
   setMinimumWidth(440);
   setMinimumHeight(380);

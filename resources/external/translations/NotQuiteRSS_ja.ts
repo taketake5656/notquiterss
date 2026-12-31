@@ -461,6 +461,10 @@ Your current database will not be changed. Pre-upgrade safety backups always rem
         <translation>%1 で、ブラウザでの認証がもう一度必要です。フィードを右クリックして「ブラウザで認証」を選んでください。</translation>
     </message>
     <message>
+        <source>%1 requires browser verification again. Click here to open the verification window.</source>
+        <translation>%1 で、ブラウザでの認証がもう一度必要です。ここを押すと認証画面を開きます。</translation>
+    </message>
+    <message>
         <source>%1 is blocking access to this feed until you complete browser verification.
 
 Right-click the feed and choose &quot;Verify in Browser&quot;.</source>

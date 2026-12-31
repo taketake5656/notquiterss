@@ -812,11 +812,32 @@ void MainWindow::showMessageStatusBar(QString message, int timeout)
 }
 
 // JP: 認証用ブラウザの再認証のお知らせ
-void MainWindow::showVerificationNotice(const QString &title, const QString &message)
+void MainWindow::showVerificationNotice(const QString &title, const QString &message, const QString &trayMessage,
+                                        std::function<void()> clicked)
 {
   if (mainApp->isClosing()) return;
   showMessageStatusBar(message, 15000);
-  if (canUseTray()) trayIconController_->showMessage(title, message);
+  if (!canUseTray()) return;
+  trayMessageAction_ = std::move(clicked);
+  trayIconController_->showMessage(title, trayMessage);
+}
+
+// JP: 認証のお知らせなら認証画面を、それ以外なら今までどおり更新の確認を開く
+void MainWindow::slotTrayMessageClicked()
+{
+  if (mainApp->isClosing()) return;
+  if (!trayMessageAction_) {
+    slotShowUpdateAppDlg();
+    return;
+  }
+  // 設定などの画面を開いている間は、重ねて開かない
+  if (QWidget *modal = QApplication::activeModalWidget()) {
+    modal->activateWindow();
+    return;
+  }
+  showWindows();
+  const auto action = trayMessageAction_; // 認証中に次の通知が届いても、実行中の処理を残す
+  action();
 }
 void MainWindow::slotCountsStatusBar(int unreadCount, int allCount)
 {

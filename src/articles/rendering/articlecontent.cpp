@@ -170,6 +170,7 @@ struct Writer {
       }
       if (drop.contains(tag)) continue;
       if (styler && tag == "font") tag = "span"; // JP: 文字色だけを使う
+      if (tag == "figure" || tag == "figcaption") tag = "div"; // JP: Qtは段落として扱わず、前の文字と同じ行に並べる
       if (!allowed.contains(tag)) {
         out += render(node->children, depth + 1);
         continue;

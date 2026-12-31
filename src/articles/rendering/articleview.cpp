@@ -220,6 +220,7 @@ void ArticleView::setArticleHtml(const QString &html, bool preservePosition) {
   // spacing.  Keep it at zero so body { margin: 0 } behaves like the old
   // WebKit view instead of adding a second inset around every article.
   doc->setDocumentMargin(0);
+  imageSpans_.clear(); // JP: 切り替え中の大きさの変更で、前の記事の画像の位置を使わない
   setDocument(doc);
   if (old) old->deleteLater();
   doc->setHtml(html);

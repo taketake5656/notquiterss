@@ -8,6 +8,7 @@ HEADERS += \
     $$PWD/duplicates/duplicatenews.h \
     $$PWD/duplicates/duplicateoption.h \
     $$PWD/exstore.h \
+    $$PWD/feedschedule/folderschedule.h \
     $$PWD/feedsort/feedorder.h \
     $$PWD/feedsort/feedsortmenu.h \
     $$PWD/fulltext/articleextractor.h \
@@ -36,6 +37,7 @@ SOURCES += \
     $$PWD/duplicates/duplicatenews.cpp \
     $$PWD/duplicates/duplicateoption.cpp \
     $$PWD/exstore.cpp \
+    $$PWD/feedschedule/folderschedule.cpp \
     $$PWD/feedsort/feedorder.cpp \
     $$PWD/feedsort/feedsortmenu.cpp \
     $$PWD/fulltext/articleextractor.cpp \

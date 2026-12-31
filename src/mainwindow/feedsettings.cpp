@@ -96,12 +96,14 @@ QString MainWindow::saveFolderProperties(FeedPropertiesDialog *dialog, int folde
   const auto properties = dialog->getFeedProperties();
   const auto columns = dialog->columnSettings();
   const bool changeDisabled = dialog->folderDisableChanged();
-  if (changeDisabled && !db_.transaction())
+  const auto schedule = dialog->folderScheduleChange(); // JP: 中の全フィードの更新間隔
+  const bool transaction = changeDisabled || schedule; // JP:
+  if (transaction && !db_.transaction())
     return db_.lastError().text().isEmpty() ? tr("Could not start a transaction.") : db_.lastError().text();
   QSqlQuery q(db_);
   auto fail = [&](QString error) {
     q.finish();
-    if (changeDisabled && !db_.rollback()) error += "\n" + db_.lastError().text();
+    if (transaction && !db_.rollback()) error += "\n" + db_.lastError().text();
     return error.isEmpty() ? tr("The database operation failed.") : error;
   };
   const int preloadMode = properties.display.useGlobalPreload ? -1 : properties.display.preloadPages;
@@ -119,6 +121,7 @@ QString MainWindow::saveFolderProperties(FeedPropertiesDialog *dialog, int folde
     return fail(q.lastError().isValid() ? q.lastError().text() : tr("The folder no longer exists."));
   }
   q.finish();
+  if (schedule && !FolderSchedule::write(q, folderId, *schedule)) return fail(q.lastError().text()); // JP:
 
   QList<int> affectedFeeds;
   if (changeDisabled) {
@@ -142,6 +145,19 @@ QString MainWindow::saveFolderProperties(FeedPropertiesDialog *dialog, int folde
     if (!q.exec()) return fail(q.lastError().text());
     q.finish();
     if (!db_.commit()) return fail(db_.lastError().text());
+  } else if (schedule && !db_.commit()) { // JP:
+    return fail(db_.lastError().text());
+  }
+  // JP: 保存した更新間隔を、一覧のデータにも反映する
+  FolderSchedule::Summary scheduled;
+  QString scheduleError;
+  if (schedule && !FolderSchedule::read(db_, folderId, scheduled, scheduleError))
+    qWarning() << "Could not reload folder schedules:" << scheduleError;
+  for (int id : std::as_const(scheduled.feeds)) {
+    const auto feed = feedsModel_->indexById(id);
+    feedsModel_->setData(feedsModel_->indexSibling(feed, "updateIntervalEnable"), schedule->mode);
+    feedsModel_->setData(feedsModel_->indexSibling(feed, "updateInterval"), schedule->interval);
+    feedsModel_->setData(feedsModel_->indexSibling(feed, "updateIntervalType"), schedule->unit);
   }
 
   // Update the cached model only after all database writes succeed. Schedules
@@ -178,7 +194,7 @@ QString MainWindow::saveFolderProperties(FeedPropertiesDialog *dialog, int folde
     applyFeedsFilter(false, true);
   feedsView_->viewport()->update();
   DatabaseBackup::subscriptionsChanged("save folder properties");
-  if (changeDisabled)
+  if (transaction) // JP:
     emit signalRefreshInfoTray();
   return {};
 }
@@ -644,9 +660,18 @@ void MainWindow::showFeedPropertiesDlg()
     }
   }
 
+  // JP: フォルダでは、中のフィードの更新間隔を表示する
+  FolderSchedule::Summary folderSchedule;
+  QString scheduleError;
+  if (!isFeed && !FolderSchedule::read(db_, feedId, folderSchedule, scheduleError)) {
+    qWarning() << "Could not read folder schedules:" << scheduleError;
+    folderSchedule = {}; // 一部しか読めなかったときは、変更させない
+  }
+
   access.unlock();
   feedPropertiesDialog->setFeedProperties(properties);
   if (!isFeed) {
+    feedPropertiesDialog->setFolderSchedule(folderSchedule, {-1, updateFeedsInterval_, updateFeedsIntervalType_}); // JP:
     const auto counts = feedsModel_->folderDisabledCounts(feedId);
     feedPropertiesDialog->setFolderDisabledCounts(counts.first, counts.second);
   }

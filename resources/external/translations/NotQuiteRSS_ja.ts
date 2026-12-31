@@ -1716,6 +1716,14 @@ Expired cookies skipped: %1.</source>
         <source>%1 of %2 feeds disabled.</source>
         <translation>%2 件中 %1 件のフィードが無効です。</translation>
     </message>
+    <message>
+        <source>Changing this schedule replaces the update schedules of all %1 feeds in this folder and its subfolders.</source>
+        <translation>変更すると、このフォルダとサブフォルダにある %1 件のフィードすべての更新スケジュールを置き換えます。</translation>
+    </message>
+    <message>
+        <source>Feeds have different schedules (keep them)</source>
+        <translation>フィードごとに異なる（変更しない）</translation>
+    </message>
 </context>
 <context>
     <name>FeedReadState</name>

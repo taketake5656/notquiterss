@@ -14,6 +14,7 @@ constexpr int UpdatingRole = Qt::UserRole + 79;
 struct State {
   int failures = 0;
   bool warning = false;
+  bool verification = false; // JP: ブラウザでの認証を待っている
   QString error;
   QDateTime failedAt, succeededAt;
 };

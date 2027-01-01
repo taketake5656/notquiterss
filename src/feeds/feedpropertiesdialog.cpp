@@ -267,10 +267,11 @@ QWidget *FeedPropertiesDialog::createGeneralTab()
     if (!isFeed_) {
       labelTitleCapt->setText(tr("Folder name:"));
       folderSchedule_ = updateSchedule; // JP: フォルダでも更新間隔を表示する
+      folderDates_ = publicationDate; // JP: 配信日も同じ
       for (QWidget *w : std::initializer_list<QWidget *>{
                displayOnStartup, loadTitleButton, selectIconButton_,
                labelURLCapt, editURL, labelHomepageCapt, labelHomepage, starredOn_,
-               duplicateNewsMode_, publicationDate}) {
+               duplicateNewsMode_}) {
         w->hide();
       }
     }
@@ -1057,6 +1058,46 @@ std::optional<FeedBulkSettings::Schedule> FeedPropertiesDialog::folderScheduleCh
   if (!initialSchedule_ || (mixedSchedule_ && mixedSchedule_->isChecked())) return std::nullopt;
   const auto choice = scheduleChoice();
   if (!mixedSchedule_ && FolderSchedule::same(choice, *initialSchedule_)) return std::nullopt;
+  return choice;
+}
+
+// JP:
+void FeedPropertiesDialog::setFolderDates(const FolderDates::Summary &summary)
+{
+  if (summary.feeds.isEmpty()) return folderDates_->hide();
+  auto *layout = static_cast<QVBoxLayout *>(folderDates_->layout());
+  auto *hint = new QLabel(tr("Changing this setting replaces the publication date settings of all %1 feeds in this folder and its subfolders.")
+                          .arg(summary.feeds.size()));
+  hint->setWordWrap(true);
+  layout->addWidget(hint);
+  const FolderDates::Policy policy = summary.common.value_or(FolderDates::Policy{});
+  publicationCutoff_->setDate(policy.mode == FolderDates::Mode::Cutoff && policy.cutoff.isValid()
+                                  ? policy.cutoff : QDate::currentDate());
+  if (!summary.common) {
+    mixedDates_ = new QRadioButton(tr("Feeds have different settings (keep them)"));
+    layout->insertWidget(0, mixedDates_);
+    mixedDates_->setChecked(true);
+  } else {
+    (policy.mode == FolderDates::Mode::Any ? anyPublicationDate_
+         : policy.mode == FolderDates::Mode::Cutoff ? usePublicationCutoff_ : useGlobalPublicationDate_)->setChecked(true);
+  }
+  initialDates_ = datesChoice();
+}
+
+// JP:
+FolderDates::Policy FeedPropertiesDialog::datesChoice() const
+{
+  return {anyPublicationDate_->isChecked() ? FolderDates::Mode::Any
+              : usePublicationCutoff_->isChecked() ? FolderDates::Mode::Cutoff : FolderDates::Mode::Global,
+          publicationCutoff_->date()};
+}
+
+// JP:
+std::optional<FolderDates::Policy> FeedPropertiesDialog::folderDatesChange() const
+{
+  if (!initialDates_ || (mixedDates_ && mixedDates_->isChecked())) return std::nullopt;
+  const auto choice = datesChoice();
+  if (!mixedDates_ && FolderDates::same(choice, *initialDates_)) return std::nullopt;
   return choice;
 }
 

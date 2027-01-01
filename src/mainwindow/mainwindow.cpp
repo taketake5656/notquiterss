@@ -909,6 +909,7 @@ void MainWindow::showMenuBar()
     mainMenuButton_->show();
     menuBar()->hide();
   }
+  updateTabRow(); // JP:
 }
 
 /** @brief Set application title

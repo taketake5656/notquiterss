@@ -3,11 +3,14 @@ HEADERS += \
     $$PWD/articlestyle.h \
     $$PWD/articlestyleoption.h \
     $$PWD/articlestyler.h \
+    $$PWD/directsites/directoption.h \
+    $$PWD/directsites/directsites.h \
     $$PWD/duplicates/duplicategroups.h \
     $$PWD/duplicates/duplicatelist.h \
     $$PWD/duplicates/duplicatenews.h \
     $$PWD/duplicates/duplicateoption.h \
     $$PWD/exstore.h \
+    $$PWD/feeddates/folderdates.h \
     $$PWD/feedschedule/folderschedule.h \
     $$PWD/feedsort/feedorder.h \
     $$PWD/feedsort/feedsortmenu.h \
@@ -30,11 +33,14 @@ HEADERS += \
 SOURCES += \
     $$PWD/articlestyle.cpp \
     $$PWD/articlestyleoption.cpp \
+    $$PWD/directsites/directoption.cpp \
+    $$PWD/directsites/directsites.cpp \
     $$PWD/duplicates/duplicategroups.cpp \
     $$PWD/duplicates/duplicatelist.cpp \
     $$PWD/duplicates/duplicatenews.cpp \
     $$PWD/duplicates/duplicateoption.cpp \
     $$PWD/exstore.cpp \
+    $$PWD/feeddates/folderdates.cpp \
     $$PWD/feedschedule/folderschedule.cpp \
     $$PWD/feedsort/feedorder.cpp \
     $$PWD/feedsort/feedsortmenu.cpp \

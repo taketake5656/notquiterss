@@ -77,7 +77,6 @@ void FullTextFetcher::get(const Request &request, const QString &host, const QUr
   page.setTransferTimeout(timeoutMs);
   page.setRawHeader("User-Agent", globals.requestUserAgent(page.url()).toUtf8());
   page.setRawHeader("Accept", "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5");
-  network_.setProxy(mainApp->networkProxy());
   QNetworkReply *reply = network_.get(page);
   NetworkPolicy::limitReplySize(reply, maxPageSize);
   connect(reply, &QNetworkReply::finished, this, [this, reply, request, host, redirects] {

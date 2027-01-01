@@ -555,6 +555,7 @@ private:
   std::function<void()> trayMessageAction_; // JP: 最後に出したトレイの通知を押したときの処理。空なら更新の確認
   void createTray();
   void createTabBarWidget();
+  void updateTabRow(); // JP: タブが1つだけなら、タブの行を隠す
   void createCentralWidget();
   void loadSettingsFeeds();
   void retranslateStrings();

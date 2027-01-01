@@ -1046,6 +1046,17 @@ Expired cookies skipped: %1.</source>
     </message>
 </context>
 <context>
+    <name>DirectOption</name>
+    <message>
+        <source>Connect to this site without the proxy</source>
+        <translation>プロキシを使わずに、このサイトへ直接つなぐ</translation>
+    </message>
+    <message>
+        <source>Applies to every feed, image and article page on this site. The site will see your own IP address.</source>
+        <translation>このサイトのすべてのフィード、画像、記事ページに使います。サイトには、ご自身のIPアドレスが伝わります。</translation>
+    </message>
+</context>
+<context>
     <name>DonateButton</name>
     <message>
         <source>Donate with </source>
@@ -1754,6 +1765,14 @@ Expired cookies skipped: %1.</source>
     </message>
     <message>
         <source>Feeds have different schedules (keep them)</source>
+        <translation>フィードごとに異なる（変更しない）</translation>
+    </message>
+    <message>
+        <source>Changing this setting replaces the publication date settings of all %1 feeds in this folder and its subfolders.</source>
+        <translation>変更すると、このフォルダとサブフォルダにある %1 件のフィードすべての配信日の設定を置き換えます。</translation>
+    </message>
+    <message>
+        <source>Feeds have different settings (keep them)</source>
         <translation>フィードごとに異なる（変更しない）</translation>
     </message>
 </context>

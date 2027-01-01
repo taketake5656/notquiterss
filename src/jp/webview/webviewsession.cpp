@@ -13,9 +13,9 @@
 #include <QTimer>
 #include <QWidget>
 
-QString WebViewSession::profileDir()
+QString WebViewSession::profileDir(bool direct)
 {
-  return QDir(mainApp->dataDir()).filePath(QStringLiteral("webview2"));
+  return QDir(mainApp->dataDir()).filePath(direct ? QStringLiteral("webview2-direct") : QStringLiteral("webview2"));
 }
 
 #ifdef JP_WEBVIEW2
@@ -111,10 +111,10 @@ QString header(ICoreWebView2HttpResponseHeaders *headers, const wchar_t *name)
 
 QString hex(HRESULT hr) { return QStringLiteral("0x%1").arg(quint32(hr), 8, 16, QLatin1Char('0')); }
 
-// アプリのプロキシ設定に合わせる。設定を無視して直接つながないため
-void applyProxy()
+// アプリのプロキシ設定に合わせる。利用者が選んだサイト以外は、設定を無視して直接つながない
+void applyProxy(bool direct)
 {
-  const QNetworkProxy proxy = mainApp->networkProxy();
+  const QNetworkProxy proxy = direct ? QNetworkProxy(QNetworkProxy::NoProxy) : mainApp->networkProxy();
   QByteArray argument;
   if (proxy.type() == QNetworkProxy::NoProxy)
     argument = "--no-proxy-server";
@@ -169,7 +169,7 @@ bool WebViewSession::available()
   return found;
 }
 
-WebViewSession::WebViewSession(QWidget *host, Mode mode, QObject *parent)
+WebViewSession::WebViewSession(QWidget *host, Mode mode, bool direct, QObject *parent)
   : QObject(parent)
   , d(new Private)
 {
@@ -358,9 +358,9 @@ WebViewSession::WebViewSession(QWidget *host, Mode mode, QObject *parent)
     if (d->feed.isValid()) d->start();
   };
 
-  applyProxy();
-  QDir().mkpath(profileDir());
-  const QString profile = QDir::toNativeSeparators(profileDir());
+  applyProxy(direct);
+  QDir().mkpath(profileDir(direct));
+  const QString profile = QDir::toNativeSeparators(profileDir(direct));
   const HRESULT hr = create(nullptr, reinterpret_cast<LPCWSTR>(profile.utf16()), nullptr,
       JP_HANDLER(ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler,
           HRESULT, ICoreWebView2Environment *, [self, fail, configure](HRESULT result, ICoreWebView2Environment *environment) {
@@ -413,7 +413,7 @@ bool WebViewSession::eventFilter(QObject *watched, QEvent *event)
 
 struct WebViewSession::Private {};
 bool WebViewSession::available() { return false; }
-WebViewSession::WebViewSession(QWidget *, Mode, QObject *parent) : QObject(parent) {}
+WebViewSession::WebViewSession(QWidget *, Mode, bool, QObject *parent) : QObject(parent) {}
 WebViewSession::~WebViewSession() = default;
 void WebViewSession::navigate(const QUrl &)
 {

@@ -3,6 +3,7 @@
 
 #include "feedbody.h"
 #include "webviewsession.h"
+#include "jp/directsites/directsites.h"
 
 #include <QDialogButtonBox>
 #include <QLabel>
@@ -36,7 +37,8 @@ VerificationDialog::VerificationDialog(const QUrl &feed, QWidget *parent)
   connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
   layout->addWidget(buttons);
 
-  session_ = new WebViewSession(host, WebViewSession::Mode::Interactive, this);
+  session_ = new WebViewSession(host, WebViewSession::Mode::Interactive,
+                                DirectSites::contains(feed), this);
   connect(session_, &WebViewSession::responseReceived, this, &VerificationDialog::received);
   connect(session_, &WebViewSession::loadFailed, status_, &QLabel::setText);
   connect(session_, &WebViewSession::sessionFailed, status_, &QLabel::setText);

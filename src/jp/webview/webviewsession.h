@@ -30,13 +30,14 @@ public:
   };
   static constexpr int BodyLimit = 32 * 1024 * 1024;
 
-  WebViewSession(QWidget *host, Mode mode, QObject *parent = nullptr);
+  // directなら、アプリのプロキシを使わずにつなぐ
+  WebViewSession(QWidget *host, Mode mode, bool direct, QObject *parent = nullptr);
   ~WebViewSession() override;
 
   // 実行環境があるか。ブラウザは起動しない。どのスレッドからでも呼べる
   static bool available();
-  // 専用のプロファイルを置くフォルダ
-  static QString profileDir();
+  // 専用のプロファイルを置くフォルダ。同じフォルダでは接続の設定を変えられないので、直接つなぐときは分ける
+  static QString profileDir(bool direct);
 
   void navigate(const QUrl &feed);
   void stop();

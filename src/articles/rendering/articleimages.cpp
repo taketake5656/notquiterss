@@ -242,7 +242,7 @@ ArticleImages::ArticleImages(QObject *parent) : QNetworkAccessManager(parent), f
           .arg(QSslSocket::sslLibraryVersionString(), formats.join(",")));
   }
   fetcher_->setCookieJar(new NoCookies(fetcher_));
-  fetcher_->setProxy(mainApp->networkProxy());
+  fetcher_->setProxy(QNetworkProxy::DefaultProxy); // JP: サイトごとの例外を含む、アプリ全体の設定に従う
 }
 void ArticleImages::reset() {
   trace("reset image allowlist and cancel pending image replies");
@@ -256,7 +256,7 @@ QNetworkReply *ArticleImages::createRequest(Operation operation, const QNetworkR
   const bool allowed = operation == GetOperation &&
     (trustedIcon || ArticleContent::isInlineImage(url) ||
      (allowed_.contains(url) && ArticleContent::isRemoteImage(url)));
-  fetcher_->setProxy(mainApp->networkProxy());
+  fetcher_->setProxy(QNetworkProxy::DefaultProxy); // JP: サイトごとの例外を含む、アプリ全体の設定に従う
   trace("request " + describeUrl(url) + " operation=" + QString::number(int(operation)) +
         " listed=" + QString::number(allowed_.contains(url)) + " permitted=" + QString::number(allowed));
   return new ImageReply(request, fetcher_, imageSsl_, allowed, this);

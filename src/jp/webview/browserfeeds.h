@@ -42,6 +42,9 @@ bool verifyNewFeed(QWidget *parent, const QString &url, QByteArray &data, QStrin
 // 以後、このフィードを認証用ブラウザで取得する
 void enable(int feedId, const QString &url);
 
+// 接続の経路を変えた後で、このサイトの認証待ちを解く
+void retrySite(const QString &url);
+
 void addMenuAction(QMenu *menu, MainWindow *window, int feedId, const QString &url);
 void addPropertiesOption(FeedPropertiesDialog *dialog, int feedId);
 // 設定画面に置く「データを消去」ボタン。使えない環境ではnullptr

@@ -24,6 +24,7 @@ HEADERS += \
     $$PWD/jpdefaults.h \
     $$PWD/migration/migrationdialog.h \
     $$PWD/migration/quiterssmigration.h \
+    $$PWD/pinnedheader.h \
     $$PWD/webview/browserfeedfetcher.h \
     $$PWD/webview/browserfeeds.h \
     $$PWD/webview/feedbody.h \
@@ -54,6 +55,7 @@ SOURCES += \
     $$PWD/jpdefaults.cpp \
     $$PWD/migration/migrationdialog.cpp \
     $$PWD/migration/quiterssmigration.cpp \
+    $$PWD/pinnedheader.cpp \
     $$PWD/webview/browserfeedfetcher.cpp \
     $$PWD/webview/browserfeeds.cpp \
     $$PWD/webview/feedbody.cpp \

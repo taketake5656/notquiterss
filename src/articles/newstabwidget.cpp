@@ -35,6 +35,7 @@
 #include "articles/rendering/articlecontent.h"
 #include "jp/duplicates/duplicatelist.h" // JP:
 #include "jp/fulltext/fulltext.h" // JP:
+#include "jp/pinnedheader.h" // JP:
 #include <QBuffer>
 #include <QDebug>
 #include <QDir>
@@ -377,6 +378,12 @@ void NewsTabWidget::createArticleWidget()
   connect(articleView_, &ArticleView::loadProgress, imageLoadProgress_, &QProgressBar::setValue);
   connect(articleView_, &ArticleView::showContextMenu, this, &NewsTabWidget::showArticleContextMenu);
   connect(mainWindow_->autoLoadImagesToggle_, &QAction::triggered, this, [this] { setAutoLoadImages(); });
+  // JP: スクロールしても記事のヘッダを残す
+  pinnedHeader_ = new PinnedHeader(articleView_);
+  connect(articleView_, &ArticleView::articleContentChanged, pinnedHeader_, &PinnedHeader::sync);
+  connect(pinnedHeader_, &PinnedHeader::linkClicked, this, &NewsTabWidget::slotLinkClicked);
+  connect(pinnedHeader_, &PinnedHeader::linkHovered, this, &NewsTabWidget::slotLinkHovered);
+  connect(pinnedHeader_, &PinnedHeader::contextMenuRequested, this, &NewsTabWidget::showArticleContextMenu);
 }
 
 void NewsTabWidget::updateSplitterOrientation()
@@ -1523,6 +1530,7 @@ void NewsTabWidget::updateArticleView(QModelIndex index, bool preservePosition)
                   "<td class=\"title\"><a name=\"article-" + newsId +
                   "\">&#8203;</a>");
   const qint64 prepareMs = renderTimer.restart();
+  pinnedHeader_->setActive(true); // JP:
   articleView_->setArticleHtml(htmlStr, preservePosition);
   if (!ltr)
     makeRtlAlignmentAbsolute(articleView_->document());
@@ -1691,6 +1699,7 @@ void NewsTabWidget::loadNewspaper(int refresh)
   cssStr += QStringLiteral("\n.title img { vertical-align: middle; }");
   QString html = newspaperHeadHtml_.arg(cssStr);
   html.replace("</body>", body + "</body>");
+  pinnedHeader_->setActive(false); // JP: 新聞形式では固定しない
   articleView_->setArticleHtml(html, refresh != RefreshAll);
   if (!ltr)
     makeRtlAlignmentAbsolute(articleView_->document());
@@ -1711,7 +1720,7 @@ void NewsTabWidget::hideArticleContent()
 void NewsTabWidget::slotLinkClicked(QUrl url)
 {
   if (ArticleLinks::isAnchor(url)) {
-    articleView_->scrollToAnchor(url.path());
+    pinnedHeader_->scrollToAnchor(url.path()); // JP:
     return;
   }
   if (ArticleLinks::isAction(url)) {
@@ -1901,6 +1910,7 @@ void NewsTabWidget::slotFindText()
 
   if (findText_->findGroup_->checkedAction()->objectName() == "findInBrowserAct") {
     articleView_->highlightText(findText_->text());
+    pinnedHeader_->sync(); // JP:
   } else {
     auto access = Database::tryAccess();
     if (!access.owns_lock()) {
@@ -1955,6 +1965,7 @@ void NewsTabWidget::slotSelectFind()
   slotFindText();
   if (findText_->findGroup_->checkedAction()->objectName() == "findInBrowserAct") {
     articleView_->highlightText(findText_->text(), true);
+    pinnedHeader_->revealCursor(); // JP:
     updateActionStates();
   }
 }
@@ -2065,7 +2076,7 @@ void NewsTabWidget::showArticleContextMenu(const QPoint &p)
   menu.addAction(mainWindow_->savePageAsAct_);
   menu.addAction(mainWindow_->printPreviewAct_);
   menu.addAction(mainWindow_->printAct_);
-  menu.exec(articleView_->viewport()->mapToGlobal(p));
+  menu.exec(pinnedHeader_->menuPosition(p)); // JP:
 }
 
 /** @brief Set label for selected news

@@ -239,6 +239,7 @@ private:
 
   QWidget *newsPanelWidget_ = nullptr;
 
+  class PinnedHeader *pinnedHeader_ = nullptr; // JP:
   QString newspaperHeadHtml_;
   QString newspaperHtml_;
   QString newspaperHtmlRtl_;

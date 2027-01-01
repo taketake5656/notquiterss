@@ -16,6 +16,7 @@
 * You should have received a copy of the GNU General Public License
 * along with this program.  If not, see <https://www.gnu.org/licenses/>.
 * ============================================================ */
+#include "preferences/fontstyle.h"
 #include "notificationsnewsitem.h"
 #include "widgets/appicon.h"
 #include "common/tooltip.h"
@@ -34,7 +35,6 @@ NewsItem::NewsItem(int idFeed, int idNews, int width, QWidget * parent)
   textLabel_ = new QLabel(this);
   textLabel_->setTextFormat(Qt::PlainText);
   textLabel_->setFixedWidth(width);
-  textLabel_->setStyleSheet("QLabel:hover {color: #1155CC;}");
 
   readButton_ = new ToolButton(this);
   readButton_->setIcon(AppIcon::icon(":/icons/article-unread"));
@@ -43,6 +43,7 @@ NewsItem::NewsItem(int idFeed, int idNews, int width, QWidget * parent)
 
   openExternalBrowserButton_ = new ToolButton(this);
   openExternalBrowserButton_->setIcon(AppIcon::icon(":/icons/article-open-in-browser"));
+  openExternalBrowserButton_->setToolTip(tr("Open in External Browser"));
   openExternalBrowserButton_->setAutoRaise(true);
 
   deleteButton_ = new ToolButton(this);
@@ -82,7 +83,8 @@ void NewsItem::setText(const QString &text)
 
 void NewsItem::setFontText(const QFont & font)
 {
-  textLabel_->setFont(font);
+  baseFont_ = font;
+  textLabel_->setFont(read_ ? baseFont_ : FontStyle::unread(baseFont_));
 }
 
 void NewsItem::setColorText(const QString &color, const QString &linkColor)
@@ -112,9 +114,7 @@ void NewsItem::setDeleteProtected(bool protectedDeletion)
 
 void NewsItem::markDeleted()
 {
-  QFont font = textLabel_->font();
-  font.setBold(false);
-  textLabel_->setFont(font);
+  textLabel_->setFont(baseFont_);
   setDisabled(true);
 }
 
@@ -132,9 +132,7 @@ void NewsItem::setRead(bool read)
 {
   read_ = read;
   readButton_->setIcon(AppIcon::icon(read ? ":/icons/article-read" : ":/icons/article-unread"));
-  QFont font = textLabel_->font();
-  font.setBold(!read);
-  textLabel_->setFont(font);
+  textLabel_->setFont(read ? baseFont_ : FontStyle::unread(baseFont_));
 }
 
 void NewsItem::markRead()

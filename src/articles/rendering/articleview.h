@@ -23,6 +23,7 @@
 #include <QHash>
 #include <QMap>
 #include <QImage>
+#include <QIcon>
 #include <QSet>
 #include <QTextDocument>
 #include <QVector>
@@ -42,10 +43,13 @@ class ArticleView : public QTextBrowser {
 public:
   explicit ArticleView(QWidget *parent = nullptr);
   void beginArticles();
+  QString feedIconSource(const QPixmap &favicon);
   QString prepareArticle(const QString &html, const QUrl &base, const QString &prefix,
                          bool images, QSet<QUrl> *allowedUrls = nullptr);
   void allowImages(const QSet<QUrl> &urls);
   void setPreloadPages(int pages);
+  void setArticleTitleWeight(int id, int weight) { titleWeights_.insert(id, weight); }
+  void setTitleWeight(int weight) { titleWeight_ = weight; }
   void setArticleHtml(const QString &html, bool preservePosition = false);
   bool updateArticleReadState(int newsId, bool isNew, bool isRead);
   bool updateArticleStarState(int newsId, bool isStarred);
@@ -55,7 +59,7 @@ public:
   QUrl imageAt(const QPoint &pos) const;
   QByteArray imageData(const QUrl &url) const { return imageData_.value(url); }
   QImage image(const QUrl &url) const { return imagesCache_.value(url); }
-  QString exportHtml() const;
+  QString exportHtml(const QString &title) const;
   void disconnectObjects();
   void retryFailedImages(); // JP:
 
@@ -112,6 +116,7 @@ private:
   LanczosScaler *lanczos_ = nullptr;
   QTimer *preloadTimer_ = nullptr;
   QHash<QUrl, QImage> imagesCache_;
+  QHash<QString, QIcon> feedIcons_;
   QHash<QUrl, QByteArray> imageData_;
   QHash<QUrl, QMovie *> movies_;
   QSet<QMovie *> pausedMovies_;
@@ -120,6 +125,8 @@ private:
   QHash<QString, int> anchorPositions_;
   QVector<ImageSpan> imageSpans_;
   QString search_;
+  QHash<int, int> titleWeights_;
+  int titleWeight_ = QFont::Normal;
   qreal zoom_ = 1.0;
   int preloadPages_ = 0;
   int generation_ = 0;

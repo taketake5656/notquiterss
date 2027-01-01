@@ -2,21 +2,14 @@
 #ifndef JPDEFAULTS_H
 #define JPDEFAULTS_H
 
-#include <QFont>
+#include <QString>
 
 // 日本語版フォークの初期設定
 namespace JpDefaults {
-// 設定画面のフォント一覧での位置。本家の5項目の後ろに置く
-inline constexpr int uiFontRow = 5;
-
-// メニューやダイアログを含む、画面全体の既定フォント
-QFont defaultUiFont();
-// 保存済みのフォントをアプリケーション全体に適用する
-void applyUiFont();
+// 以前の版が保存した画面全体のフォントを、本家の設定（InterfaceFont）に一度だけ移す
+void migrateUiFont();
 // 一覧と記事の既定フォント
 QString defaultListFontFamily();
-// 画面全体のフォントを保存し、すぐに適用する
-void setUiFont(const QFont &font);
 }
 
 #endif // JPDEFAULTS_H

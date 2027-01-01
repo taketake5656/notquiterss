@@ -42,21 +42,23 @@ bool createdNewDb = false;
 std::recursive_mutex databaseAccess;
 
 // data_version only detects commits by OTHER connections. Keep one observer
-// on the shared memdb from startup through the last save, including cleanup.
-std::unique_ptr<sqlite3, decltype(&sqlite3_close)> memoryObserver(nullptr, sqlite3_close);
-qint64 loadedVersion = -1;
+// on the live database from startup through shutdown cleanup. Finalize each
+// query promptly so the observer never holds a WAL snapshot between checks.
+std::unique_ptr<sqlite3, decltype(&sqlite3_close)> databaseObserver(nullptr, sqlite3_close);
+qint64 loadedVersion = -1; // Startup baseline for shutdown VACUUM.
+qint64 savedVersion = -1;  // Last stable copy of the memory database at its normal path.
+}
 
-qint64 memoryVersion()
+qint64 Database::dataVersion()
 {
   sqlite3_stmt *statement = nullptr;
-  if (!memoryObserver ||
-      sqlite3_prepare_v2(memoryObserver.get(), "PRAGMA main.data_version", -1,
+  if (!databaseObserver ||
+      sqlite3_prepare_v2(databaseObserver.get(), "PRAGMA main.data_version", -1,
                          &statement, nullptr) != SQLITE_OK)
     return -1;
   const qint64 version = sqlite3_step(statement) == SQLITE_ROW
       ? sqlite3_column_int64(statement, 0) : -1;
   return sqlite3_finalize(statement) == SQLITE_OK ? version : -1;
-}
 }
 
 Database::AccessLock Database::tryAccess()
@@ -269,7 +271,7 @@ bool Database::createdNewDatabase()
   return createdNewDb;
 }
 
-bool Database::initialization(QString &error)
+bool Database::initialization(QString &error, bool migrated)
 {
   if (mainApp->storeDBMemory()) {
     if (!sqlite3_vfs_find("memdb")) {
@@ -280,7 +282,8 @@ bool Database::initialization(QString &error)
     }
     // A leading slash shares this RAM store across private-cache connections.
     // The unique name cannot collide with another instance or create a file.
-    liveDatabaseName = "file:/notquiterss-" + QUuid::createUuid().toString(QUuid::WithoutBraces)
+    liveDatabaseName = QStringLiteral("file:/") + ProjectMetadata::executable() + QLatin1Char('-')
+        + QUuid::createUuid().toString(QUuid::WithoutBraces)
         + "?vfs=memdb";
     // Reserve the writer at transaction entry, before taking read locks. This
     // avoids two RAM connections deadlocking while upgrading read transactions.
@@ -291,7 +294,8 @@ bool Database::initialization(QString &error)
     // snapshot after another connection commits fails immediately with SQLITE_BUSY.
     liveDatabaseOptions = "QSQLITE_IMMEDIATE_TRANSACTIONS";
   }
-  if (!prepareDatabase(error)) return false;
+  if (!prepareDatabase(mainApp->dbFileName(), error, migrated)) return false;
+  if (!createdNewDb) Settings().setValue("VersionDB", version());
 
   SQLiteDriver *driver = new SQLiteDriver();
   QSqlDatabase db = QSqlDatabase::addDatabase(driver);
@@ -303,24 +307,26 @@ bool Database::initialization(QString &error)
       return false;
     }
 
-    if (mainApp->storeDBMemory()) {
-      if (!sqliteDBMemFile(db, error, false)) {
-        error = tr("Cannot load the database into memory.\n%1").arg(error);
-        db.close();
-        return false;
-      }
-      sqlite3 *observer = nullptr;
-      const int flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_URI | SQLITE_OPEN_PRIVATECACHE;
-      const int rc = sqlite3_open_v2(liveDatabaseName.toUtf8().constData(), &observer, flags, nullptr);
-      memoryObserver.reset(observer);
-      // Confirm the observer sees the populated store before trusting it.
-      if (rc == SQLITE_OK &&
-          sqlite3_exec(observer, "SELECT id FROM feeds LIMIT 0", nullptr, nullptr, nullptr) == SQLITE_OK)
-        loadedVersion = memoryVersion();
-      if (loadedVersion < 0) {
-        memoryObserver.reset();
-        qWarning() << "Cannot monitor memory database changes, saving unconditionally";
-      }
+    if (mainApp->storeDBMemory() && !sqliteDBMemFile(db, error, false)) {
+      error = tr("Cannot load the database into memory.\n%1").arg(error);
+      db.close();
+      return false;
+    }
+
+    // Establish the baseline after schema preparation and any memory copy.
+    sqlite3 *observer = nullptr;
+    int flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_PRIVATECACHE;
+    if (mainApp->storeDBMemory()) flags |= SQLITE_OPEN_URI;
+    const int rc = sqlite3_open_v2(liveDatabaseName.toUtf8().constData(), &observer, flags, nullptr);
+    databaseObserver.reset(observer);
+    loadedVersion = -1;
+    if (rc == SQLITE_OK &&
+        sqlite3_exec(observer, "SELECT id FROM feeds LIMIT 0", nullptr, nullptr, nullptr) == SQLITE_OK)
+      loadedVersion = dataVersion();
+    savedVersion = mainApp->storeDBMemory() ? loadedVersion : -1;
+    if (loadedVersion < 0) {
+      databaseObserver.reset();
+      qWarning() << "Cannot monitor database changes; assuming the database has changed";
     }
     return true;
   }
@@ -379,16 +385,16 @@ bool Database::setPragma(QSqlDatabase &db, QString *error)
   return true;
 }
 
-bool Database::memoryDatabaseUnchanged()
+bool Database::databaseUnchanged()
 {
-  return loadedVersion >= 0 && memoryVersion() == loadedVersion &&
-         QFileInfo(mainApp->dbFileName()).isFile();
+  return loadedVersion >= 0 && dataVersion() == loadedVersion;
 }
 
 void Database::shutdown()
 {
-  memoryObserver.reset();
+  databaseObserver.reset();
   loadedVersion = -1;
+  savedVersion = -1;
   if (!QSqlDatabase::contains()) return;
   {
     QSqlDatabase db = QSqlDatabase::database(QSqlDatabase::defaultConnection, false);
@@ -397,20 +403,21 @@ void Database::shutdown()
   QSqlDatabase::removeDatabase(QSqlDatabase::defaultConnection);
 }
 
-bool Database::prepareDatabase(QString &message)
+bool Database::prepareDatabase(const QString &path, QString &message, bool migrated)
 {
   createdNewDb = false;
   bool prepared = false;
   QString error;
   {
     QSqlDatabase db = QSqlDatabase::addDatabase(new SQLiteDriver(), "initialization");
-    db.setDatabaseName(mainApp->dbFileName());
+    const bool existing = QFileInfo::exists(path);
+    db.setDatabaseName(path);
     if (!db.open()) {
       error = db.lastError().text();
     } else {
       bool hasSchema = false;
       bool schemaCheckOk = true;
-      if (mainApp->dbFileExists()) {
+      if (existing) {
         QSqlQuery q(db);
         q.setForwardOnly(true);
         if (!q.exec(QStringLiteral(
@@ -449,13 +456,12 @@ bool Database::prepareDatabase(QString &message)
           qWarning() << "Creating database";
           prepared = createDatabase(db, error);
           if (prepared) createdNewDb = true;
+        } else if (migrated) {
+          prepared = true;
         } else {
           qWarning() << "Preparation database";
           prepared = upgradeDatabase(db, error);
-          if (prepared) {
-            if (!maintainIndexes(db, error)) prepared = false;
-            else Settings().setValue("VersionDB", version());
-          }
+          if (prepared) prepared = maintainIndexes(db, error);
         }
       }
       db.close();
@@ -581,14 +587,12 @@ bool Database::maintainIndexes(QSqlDatabase &db, QString &error)
 {
   QSqlQuery q(db);
   const char *const statements[] = {
-    "CREATE INDEX IF NOT EXISTS idx_news_feed_state ON news(feedId, deleted, read, new)",
-    // Free the old index pages before building the replacement. Read and
-    // trash state belong in the lookup, so changing either leaves this index alone.
+    // Release obsolete pages before allocating any replacement indexes.
     "DROP INDEX IF EXISTS idx_news_read_link",
-    "CREATE INDEX IF NOT EXISTS idx_news_link ON news(link_href, feedId) WHERE link_href<>''",
-    // Retire both encodings of the former title-based duplicate index.
     "DROP INDEX IF EXISTS idx_news_title_nocase",
     "DROP INDEX IF EXISTS idx_news_title_nocase_v2",
+    "CREATE INDEX IF NOT EXISTS idx_news_feed_state ON news(feedId, deleted, read, new)",
+    "CREATE INDEX IF NOT EXISTS idx_news_link ON news(link_href, feedId) WHERE link_href<>''",
     "CREATE INDEX IF NOT EXISTS idx_news_category_state ON news(deleted, starred, read)",
     "CREATE INDEX IF NOT EXISTS idx_feeds_parent_row ON feeds(parentId, rowToParent)",
     "CREATE INDEX IF NOT EXISTS idx_feeds_ex_feed_name ON feeds_ex(feedId, name)",
@@ -750,11 +754,16 @@ bool Database::sqliteDBMemFile(QSqlDatabase &db, QString &error, bool save,
   if (!memory)
     return fail(tr("The live SQLite connection is closed."));
 
-  // Always honor an explicit recovery destination. Keep the startup
-  // baseline even after periodic saves, which can overlap other writers.
-  if (save && fileName.isEmpty() && memoryDatabaseUnchanged()) {
-    qInfo() << "Skipping unchanged memory database save:" << path;
-    return true;
+  // Recovery exports neither depend on nor update the normal backing file.
+  qint64 versionBefore = -1;
+  if (save && fileName.isEmpty()) {
+    versionBefore = dataVersion();
+    if (versionBefore >= 0 && versionBefore == savedVersion && QFileInfo(path).isFile()) {
+      qInfo() << "Skipping unchanged memory database save:" << path;
+      return true;
+    }
+    // A failed attempt may recreate a missing file without populating it.
+    savedVersion = -1;
   }
 
   sqlite3 *file = nullptr;
@@ -841,6 +850,10 @@ bool Database::sqliteDBMemFile(QSqlDatabase &db, QString &error, bool save,
     return fail(tr("%1 (copy: %2, finish: %3, close: %4)")
                 .arg(detail).arg(stepRc).arg(finishRc).arg(closeRc));
   }
+  // A concurrent commit may have missed the snapshot. Only a stable version
+  // proves the backing file includes all changes observed after the copy.
+  if (versionBefore >= 0 && dataVersion() == versionBefore)
+    savedVersion = versionBefore;
   qInfo() << "Database copy completed:" << path << (save ? "saved" : "loaded");
   return true;
 }

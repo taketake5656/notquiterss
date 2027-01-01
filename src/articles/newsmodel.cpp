@@ -16,6 +16,7 @@
 * You should have received a copy of the GNU General Public License
 * along with this program.  If not, see <https://www.gnu.org/licenses/>.
 * ============================================================ */
+#include "preferences/fontstyle.h"
 #include "common/tooltip.h"
 #include "feeds/update/feeddate.h"
 #include "widgets/appicon.h"
@@ -58,7 +59,9 @@ QVariant NewsModel::data(const QModelIndex &index, int role) const
 {
   // JP: 一覧に出していない重複の数
   if (role == DuplicateGroups::CountRole) return duplicates_.count(dataField(index.row(), "id").toInt());
-  if (index.row() > (view_->verticalScrollBar()->value() + view_->verticalScrollBar()->pageStep()))
+  // The view also needs off-screen font metrics to determine variable row heights.
+  if (role != Qt::FontRole &&
+      index.row() > (view_->verticalScrollBar()->value() + view_->verticalScrollBar()->pageStep()))
     return QSqlTableModel::data(index, role);
 
   MainWindow *mainWindow = mainApp->mainWindow();
@@ -108,7 +111,8 @@ QVariant NewsModel::data(const QModelIndex &index, int role) const
       return ToolTip::wrapAsHtml(mainWindow->feedsModel_->dataField(feedIndex, "text").toString());
     } else if (columns_.title == index.column()) {
       QString title = QSqlTableModel::data(index, Qt::EditRole).toString();
-      if ((view_->header()->sectionSize(index.column()) - 14) < view_->header()->fontMetrics().horizontalAdvance(title))
+      const QFontMetrics metrics(data(index, Qt::FontRole).value<QFont>());
+      if ((view_->header()->sectionSize(index.column()) - 14) < metrics.horizontalAdvance(title))
         return ToolTip::wrapAsHtml(title);
     }
     return QString("");
@@ -127,25 +131,16 @@ QVariant NewsModel::data(const QModelIndex &index, int role) const
       const QDateTime dtLocal = FeedDate::articleLocalTime(
           QSqlTableModel::data(index, Qt::EditRole).toString(),
           cell(columns_.received).toString());
-      if (simplifiedDateTime_) {
-        if (QDateTime::currentDateTime().date() <= dtLocal.date())
-          return dtLocal.toString(formatTime_);
-        else
-          return dtLocal.toString(formatDate_);
-      } else {
-        return dtLocal.toString(formatDate_ + " " + formatTime_);
-      }
+      const auto parts = !simplifiedDateTime_ ? FeedDate::Display::Both
+          : dtLocal.date() >= QDate::currentDate() ? FeedDate::Display::Time : FeedDate::Display::Date;
+      return FeedDate::display(dtLocal, parts, formatDate_, formatTime_);
     } else if (columns_.received == index.column()) {
       QDateTime dateTime = QDateTime::fromString(
             QSqlTableModel::data(index, Qt::EditRole).toString(),
             Qt::ISODate);
-      if (simplifiedDateTime_) {
-        if (QDateTime::currentDateTime().date() == dateTime.date()) {
-          return dateTime.toString(formatTime_);
-        } else return dateTime.toString(formatDate_);
-      } else {
-        return dateTime.toString(formatDate_ + " " + formatTime_);
-      }
+      const auto parts = !simplifiedDateTime_ ? FeedDate::Display::Both
+          : dateTime.date() == QDate::currentDate() ? FeedDate::Display::Time : FeedDate::Display::Date;
+      return FeedDate::display(dateTime, parts, formatDate_, formatTime_);
     } else if (columns_.label == index.column()) {
       const QString ids = QSqlTableModel::data(index, Qt::EditRole).toString();
       if (ids.size() < 3) return QString();
@@ -178,8 +173,12 @@ QVariant NewsModel::data(const QModelIndex &index, int role) const
     }
   } else if (role == Qt::FontRole) {
     QFont font = view_->font();
+    if (index.column() == columns_.title && !mainWindow->feedsModel_->languageRules().isEmpty()) {
+      const auto *fonts = mainWindow->feedsModel_->articleFonts(cell(columns_.feedId).toInt());
+      if (fonts && (*fonts)[LanguageFonts::List]) font = *(*fonts)[LanguageFonts::List];
+    }
     if (0 == cell(columns_.read).toInt())
-      font.setBold(true);
+      font = FontStyle::unread(font);
     return font;
   } else if (role == Qt::BackgroundRole) {
     if (const auto *label = firstLabel()) {
@@ -231,6 +230,24 @@ QVariant NewsModel::data(const QModelIndex &index, int role) const
 /*virtual*/ bool NewsModel::setData(const QModelIndex &index, const QVariant &value, int role)
 {
   return QSqlTableModel::setData(index, value, role);
+}
+
+// Mirror bulk and notification actions without bringing finalized articles
+// back into views filtered by read < 2. Both actions clear the new flag.
+QString NewsModel::markReadSql()
+{
+  return QStringLiteral("UPDATE news SET read=CASE WHEN read=0 THEN 1 ELSE read END, new=0");
+}
+
+bool NewsModel::applyReadState(int row, bool markRead)
+{
+  const QModelIndex readIndex = index(row, columns_.read);
+  const QModelIndex newIndex = index(row, columns_.isNew);
+  const bool wasRead = readIndex.data(Qt::EditRole).toInt() != 0;
+  const bool clearNew = newIndex.data(Qt::EditRole).toInt() != 0;
+  if (clearNew) setData(newIndex, 0);
+  if (wasRead != markRead) setData(readIndex, markRead ? 1 : 0);
+  return wasRead != markRead || clearNew;
 }
 
 /*virtual*/ void NewsModel::setSort(int column, Qt::SortOrder order)

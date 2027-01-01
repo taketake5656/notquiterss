@@ -16,6 +16,7 @@
 * You should have received a copy of the GNU General Public License
 * along with this program.  If not, see <https://www.gnu.org/licenses/>.
 * ============================================================ */
+#include "preferences/fontstyle.h"
 #include "common/tooltip.h"
 #include "update/feeddate.h"
 #include "feedsmodel.h"
@@ -26,6 +27,8 @@
 #include <QtCore>
 #include <QIcon>
 #include <QSet>
+#include <QSqlQuery>
+#include <QSqlError>
 
 FeedsModel::FeedsModel(QObject *parent)
   : QAbstractItemModel(parent)
@@ -63,6 +66,17 @@ bool FeedsModel::hasSubscriptions() const
     if (!item->record.value("xmlUrl").toString().isEmpty()) return true;
   }
   return false;
+}
+
+QSet<int> FeedsModel::folderIds(bool expandedOnly) const
+{
+  QSet<int> ids;
+  for (const UserData *item : userDataList_) {
+    if (!item->record.value("xmlUrl").toString().isEmpty()) continue;
+    if (!expandedOnly || item->record.value("f_Expanded").toInt() == 1)
+      ids.insert(item->id);
+  }
+  return ids;
 }
 
 void FeedsModel::refresh()
@@ -119,6 +133,18 @@ void FeedsModel::refresh()
     siblings.append(userData);
     userDataList_[id] = userData;
   }
+  languageOverrides_.clear();
+  articleFonts_.clear();
+  QSqlQuery overrides;
+  if (overrides.exec("SELECT feedId, value FROM feeds_ex WHERE name='languageOverride'")) {
+    while (overrides.next())
+      languageOverrides_.insert(overrides.value(0).toInt(), overrides.value(1).toString());
+  } else {
+    qWarning() << "Cannot load feed language overrides:" << overrides.lastError().text();
+  }
+  if (!languageRules_.isEmpty())
+    for (const auto *feed : userDataList_) resolveFonts(feed->id);
+
   // Rebuild folder dates from the current tree, including moved feeds.
   for (UserData *feed : userDataList_) {
     if (!feed->record.value("xmlUrl").toString().isEmpty())
@@ -190,7 +216,7 @@ QVariant FeedsModel::data(const QModelIndex &index, int role) const
     QFont font = font_;
     if (indexColumnOf("text") == index.column()) {
       if (0 < indexSibling(index, "unread").data(Qt::EditRole).toInt())
-        font.setBold(true);
+        font = FontStyle::unread(font);
     }
     return font;
   } else if (role == Qt::DisplayRole){
@@ -210,7 +236,8 @@ QVariant FeedsModel::data(const QModelIndex &index, int role) const
       const QString stored = indexSibling(index, "updated").data(Qt::EditRole).toString();
       const QDateTime local = FeedDate::storedDate(stored).toLocalTime();
       if (!local.isValid()) return QVariant();
-      return local.toString(local.date() >= QDate::currentDate() ? formatTime_ : formatDate_);
+      const auto parts = local.date() >= QDate::currentDate() ? FeedDate::Display::Time : FeedDate::Display::Date;
+      return FeedDate::display(local, parts, formatDate_, formatTime_);
     }
   } else if (role == Qt::ForegroundRole) {
     if (indexColumnOf("unread") == index.column()) {
@@ -271,7 +298,7 @@ QVariant FeedsModel::data(const QModelIndex &index, int role) const
       const int width = rectText.width() - view_->iconSize().width() - 12;
       QFont font = font_;
       if (0 < indexSibling(index, "unread").data(Qt::EditRole).toInt())
-        font.setBold(true);
+        font = FontStyle::unread(font);
       QFontMetrics fontMetrics(font);
 
       if (width < fontMetrics.horizontalAdvance(title))
@@ -309,6 +336,7 @@ bool FeedsModel::setData(const QModelIndex &index, const QVariant &value, int)
     userData->liveUpdate = false;
   }
   record->setValue(field, value);
+  if (name == "language" && resolveFonts(userData->id)) emit articleFontsChanged({userData->id});
   if (name == "updated" && !record->value("xmlUrl").toString().isEmpty()) {
     userData->liveUpdate = true;
     propagateUpdated(userData, true);
@@ -397,6 +425,58 @@ void FeedsModel::propagateUpdated(UserData *feed, bool notify)
   }
 }
 
+QSet<QString> FeedsModel::subscriptionLanguages() const
+{
+  QSet<QString> tags;
+  for (const auto *feed : userDataList_) {
+    const auto tag = LanguageFonts::normalize(
+        languageOverrides_.value(feed->id, feed->record.value("language").toString()));
+    if (!tag.isEmpty()) tags.insert(tag);
+  }
+  return tags;
+}
+
+void FeedsModel::setLanguageRules(const LanguageFonts::Rules &rules)
+{
+  languageRules_ = rules;
+  articleFonts_.clear();
+  if (rules.isEmpty()) return;
+  installedFonts_ = LanguageFonts::families();
+  for (const auto *feed : userDataList_) resolveFonts(feed->id);
+}
+
+void FeedsModel::setLanguageOverrides(const QList<int> &ids, const QString &tag)
+{
+  QSet<int> changed;
+  for (int id : ids) {
+    if (tag.isEmpty()) languageOverrides_.remove(id);
+    else languageOverrides_.insert(id, tag);
+    if (resolveFonts(id)) changed.insert(id);
+  }
+  if (!changed.isEmpty()) emit articleFontsChanged(changed);
+}
+
+bool FeedsModel::resolveFonts(int id)
+{
+  const auto *feed = userDataById(id);
+  if (!feed || languageRules_.isEmpty()) return false;
+  const QString tag = languageOverrides_.value(id, feed->record.value("language").toString());
+  const auto key = LanguageFonts::match(languageRules_, tag);
+  auto rule = languageRules_.value(key, LanguageFonts::Rule{});
+  for (auto &font : rule)
+    if (font && !LanguageFonts::available(installedFonts_, *font)) font.reset();
+  if (articleFonts_.value(id, LanguageFonts::Rule{}) == rule) return false;
+  if (rule == LanguageFonts::Rule{}) articleFonts_.remove(id);
+  else articleFonts_.insert(id, rule);
+  return true;
+}
+
+const LanguageFonts::Rule *FeedsModel::articleFonts(int id) const
+{
+  auto it = articleFonts_.constFind(id);
+  return it == articleFonts_.cend() ? nullptr : &it.value();
+}
+
 void FeedsModel::setUpdating(int feedId, bool updating)
 {
   UserData *feed = userDataById(feedId);
@@ -452,8 +532,7 @@ QIcon FeedsModel::feedIcon(const QModelIndex &index) const
     static const QIcon folder = AppIcon::icon(QStringLiteral(":/icons/folder"));
     return folder;
   }
-  const QPixmap custom = customFeedPixmap(index);
-  return custom.isNull() ? AppIcon::feed() : QIcon(custom);
+  return AppIcon::feedPixmap(customFeedPixmap(index));
 }
 
 /** @brief Check if item is folder

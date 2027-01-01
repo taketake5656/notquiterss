@@ -2,6 +2,7 @@
 #ifndef FONTSCOLORSSETTINGSPAGE_H
 #define FONTSCOLORSSETTINGSPAGE_H
 
+#include "languagefontspage.h"
 #include <QFont>
 #include <QString>
 #include <QTabWidget>
@@ -24,10 +25,15 @@ public:
                                    QVector<OptionSearchEntry> *searchEntries = nullptr,
                                    int pageIndex = -1);
 
-  enum Tab { General, Fonts, Colors };
+  enum Tab { General, Fonts, ByLanguage, Colors };
+  LanguageFontsPage *languageFonts_ = nullptr;
   QComboBox *theme_ = nullptr;
   QComboBox *iconStyle_ = nullptr;
   QCheckBox *defaultIconFeeds_ = nullptr;
+  QCheckBox *sharpenFavicons_ = nullptr;
+#if defined(Q_OS_WIN) && QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+  QCheckBox *useGdiFonts_ = nullptr;
+#endif
 
   QFont fontOptionValue(int optionId) const;
   void setFontOptionValue(int optionId, const QFont &font);
@@ -51,6 +57,7 @@ private:
 
   QTreeWidget *fontsTree_ = nullptr;
   QTreeWidget *colorsTree_ = nullptr;
+  QVector<QTreeWidgetItem *> fontOptionItems_;
   QVector<QTreeWidgetItem *> colorOptionItems_;
 };
 

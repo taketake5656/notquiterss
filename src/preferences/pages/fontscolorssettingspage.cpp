@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "preferences/fontstyle.h"
 #include "fontscolorssettingspage.h"
 
 #include "app/mainapplication.h"
-#include "jp/jpdefaults.h" // JP:
 #include "mainwindow/mainwindow.h"
 #include "preferences/optionsdialog.h"
 #include "preferences/optionspagebuilder.h"
+#include "projectmetadata.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -105,18 +106,32 @@ FontsColorsSettingsPage::FontsColorsSettingsPage(QWidget *parent,
   form->addRow(iconTitle, iconStyle_);
   auto *hint = new QLabel(OptionsDialog::tr(
       "Automatic uses classic icons at small sizes and modern icons at larger sizes. "
-      "Restart NotQuiteRSS to apply a change of icon style."), general);
+      "Restart %1 to apply a change of icon style.").arg(ProjectMetadata::displayName()), general);
   hint->setWordWrap(true);
   form->addRow(hint);
   defaultIconFeeds_ = new QCheckBox(
       OptionsDialog::tr("Show default RSS icon instead of each feed's icon"), general);
   form->addRow(defaultIconFeeds_);
+  sharpenFavicons_ = new QCheckBox(OptionsDialog::tr("Sharpen enlarged website icons"), general);
+  form->addRow(sharpenFavicons_);
+#if defined(Q_OS_WIN) && QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+  useGdiFonts_ = new QCheckBox(
+      OptionsDialog::tr("Use legacy font rendering (GDI) — requires restart"), general);
+  useGdiFonts_->setToolTip(OptionsDialog::tr("May make small text easier to read on some displays."));
+  form->addRow(useGdiFonts_);
+#endif
   if (searchEntries && pageIndex >= 0) {
     searchEntries->append({pageIndex, General, themeTitle, {}, QStringLiteral("theme light dark system"), theme_});
     searchEntries->append({pageIndex, General, iconTitle, hint->text(),
                            QStringLiteral("icons automatic classic modern PNG SVG"), iconStyle_});
     searchEntries->append({pageIndex, General, defaultIconFeeds_->text(), {},
                            QStringLiteral("favicon"), defaultIconFeeds_});
+    searchEntries->append({pageIndex, General, sharpenFavicons_->text(), {},
+                           QStringLiteral("favicon feed upscale sharpening"), sharpenFavicons_});
+#if defined(Q_OS_WIN) && QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+    searchEntries->append({pageIndex, General, useGdiFonts_->text(), useGdiFonts_->toolTip(),
+                           QStringLiteral("GDI DirectWrite"), useGdiFonts_});
+#endif
   }
   addTab(general, OptionsDialog::tr("General"));
 
@@ -134,15 +149,21 @@ FontsColorsSettingsPage::FontsColorsSettingsPage(QWidget *parent,
     QT_TRANSLATE_NOOP("OptionsDialog", "Article title font"),
     QT_TRANSLATE_NOOP("OptionsDialog", "Article text font"),
     QT_TRANSLATE_NOOP("OptionsDialog", "Notification font"),
-    QT_TRANSLATE_NOOP("OptionsDialog", "Application font"), // JP: JpDefaults::uiFontRow
+    QT_TRANSLATE_NOOP("OptionsDialog", "Application font"),
   };
   for (int i = 0; i < int(sizeof(kFontLabels) / sizeof(kFontLabels[0])); ++i) {
     const QString fontTitle = OptionsDialog::tr(kFontLabels[i]);
-    fontsTree_->addTopLevelItem(
-        new QTreeWidgetItem(QStringList{QString::number(i), fontTitle}));
+    auto *item = new QTreeWidgetItem(QStringList{QString::number(i), fontTitle});
+    fontOptionItems_.append(item);
+    if (i == MainWindow::kApplicationFont) {
+      item->setToolTip(1, OptionsDialog::tr("The default font for menus, dialogs, buttons, toolbars and other interface elements."));
+      fontsTree_->insertTopLevelItem(0, item);
+    } else {
+      fontsTree_->addTopLevelItem(item);
+    }
     if (searchEntries && pageIndex >= 0) {
       searchEntries->append({
-          pageIndex, Fonts, fontTitle, QString(),
+          pageIndex, Fonts, fontTitle, item->toolTip(1),
           OptionsDialog::tr("Fonts") + QStringLiteral(" typography size family"),
           this, i});
     }
@@ -281,23 +302,33 @@ FontsColorsSettingsPage::FontsColorsSettingsPage(QWidget *parent,
   colorsLayout->addLayout(colorsButtonLayout);
 
   addTab(fontsWidget, OptionsDialog::tr("Fonts"));
+  languageFonts_ = new LanguageFontsPage([this](int role) {
+    // The global font rows start with the feed list, then the three article roles.
+    return fontOptionValue(role + 1);
+  }, this);
+  const auto byLanguage = OptionsDialog::tr("Fonts by language");
+  addTab(languageFonts_, byLanguage);
+  if (searchEntries && pageIndex >= 0)
+    searchEntries->append({pageIndex, ByLanguage, byLanguage, {},
+                           QStringLiteral("locale script typography substitutions"), languageFonts_});
   addTab(colorsWidget, OptionsDialog::tr("Colors"));
 }
 
 QFont FontsColorsSettingsPage::fontOptionValue(int optionId) const
 {
-  return fontsTree_->topLevelItem(optionId)->data(2, Qt::UserRole).value<QFont>();
+  return fontOptionItems_.at(optionId)->data(2, Qt::UserRole).value<QFont>();
 }
 
 void FontsColorsSettingsPage::setFontOptionValue(int optionId, const QFont &font)
 {
-  auto *item = fontsTree_->topLevelItem(optionId);
-  const QString value = QStringLiteral("%1, %2").arg(font.family()).arg(font.pointSize());
-  const int previewSize = qBound(9, font.pointSize(), 18);
+  auto *item = fontOptionItems_.at(optionId);
+  const QString value = FontStyle::description(font);
+  const auto preview = FontStyle::preview(font);
+  const qreal previewSize = preview.pointSizeF();
   item->setData(2, Qt::UserRole, QVariant::fromValue(font));
   item->setText(2, value);
-  item->setFont(2, QFont(font.family(), previewSize));
-  item->setToolTip(2, previewSize == font.pointSize()
+  item->setFont(2, preview);
+  item->setToolTip(2, previewSize == font.pointSizeF()
                        ? value
                        : OptionsDialog::tr("%1 (preview shown at %2 pt)").arg(value).arg(previewSize));
 }
@@ -330,8 +361,8 @@ void FontsColorsSettingsPage::setColorOptionValue(int optionId, const QString &c
 
 void FontsColorsSettingsPage::selectFontItem(int row)
 {
-  if (row < 0 || row >= fontsTree_->topLevelItemCount()) return;
-  QTreeWidgetItem *item = fontsTree_->topLevelItem(row);
+  if (row < 0 || row >= fontOptionItems_.size()) return;
+  QTreeWidgetItem *item = fontOptionItems_.at(row);
   fontsTree_->setCurrentItem(item);
   fontsTree_->scrollToItem(item);
   fontsTree_->setFocus();
@@ -354,16 +385,33 @@ void FontsColorsSettingsPage::slotFontChange()
   const int optionId = item->text(0).toInt();
   const QFont current = fontOptionValue(optionId);
   bool accepted = false;
-  const QFont font = QFontDialog::getFont(&accepted, QFont(current.family(), current.pointSize()), this);
-  if (accepted) setFontOptionValue(optionId, font);
+  const QFont font = QFontDialog::getFont(&accepted, current, this);
+  if (!accepted || FontStyle::matches(font, current))
+    return;
+  setFontOptionValue(optionId, font);
+  if (optionId != MainWindow::kApplicationFont) return;
+
+  QMessageBox question(QMessageBox::Question, OptionsDialog::tr("Application font"),
+                       OptionsDialog::tr("Apply the selected font to all other font settings?"),
+                       QMessageBox::Yes | QMessageBox::No, this);
+  question.setInformativeText(OptionsDialog::tr(
+      "This will replace the fonts for the feed list, article list, article titles, article text and "
+      "notifications. Article titles and text will be 2 points larger."));
+  question.setDefaultButton(QMessageBox::No);
+  if (question.exec() != QMessageBox::Yes) return;
+
+  for (int row = 0; row < MainWindow::kFontOptionCount; ++row)
+    setFontOptionValue(row, MainWindow::defaultFontForOption(row, font));
 }
 
 void FontsColorsSettingsPage::resetFontOption(QTreeWidgetItem *item)
 {
   const int optionId = item->text(0).toInt();
-  // JP: 画面全体のフォントは本家の一覧にない
-  if (optionId == JpDefaults::uiFontRow) return setFontOptionValue(optionId, JpDefaults::defaultUiFont());
-  setFontOptionValue(optionId, MainWindow::defaultFontForOption(optionId));
+  if (optionId == MainWindow::kApplicationFont)
+    setFontOptionValue(optionId, mainApp->defaultInterfaceFont());
+  else
+    setFontOptionValue(optionId, MainWindow::defaultFontForOption(
+        optionId, fontOptionValue(MainWindow::kApplicationFont)));
 }
 
 void FontsColorsSettingsPage::slotFontReset()
@@ -380,9 +428,9 @@ void FontsColorsSettingsPage::slotFontResetAll()
                             QMessageBox::Ok | QMessageBox::Cancel,
                             QMessageBox::Cancel) != QMessageBox::Ok) return;
 
-  for (int row = 0; row < fontsTree_->topLevelItemCount(); ++row) {
-    resetFontOption(fontsTree_->topLevelItem(row));
-  }
+  resetFontOption(fontOptionItems_.at(MainWindow::kApplicationFont));
+  for (int row = 0; row < MainWindow::kFontOptionCount; ++row)
+    resetFontOption(fontOptionItems_.at(row));
 }
 
 void FontsColorsSettingsPage::slotColorChange()

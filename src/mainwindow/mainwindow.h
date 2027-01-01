@@ -75,7 +75,7 @@ class MainWindow : public QMainWindow
 {
   Q_OBJECT
 public:
-  explicit MainWindow(QWidget *parent = 0);
+  explicit MainWindow(QWidget *parent = nullptr);
   ~MainWindow();
   void requestDefaultFeedIcons();
   bool shouldFetchDefaultFeeds() const { return hasNewDefaultFeeds_ && updateFeedsEnable_; }
@@ -86,16 +86,17 @@ public:
   void saveArticleLayout() const;
   void updateNewsActionStates(bool hasSelection, bool hasNews, bool hasArticle);
   static const int kColorOptionCount = 23;
+  // Component IDs stay stable regardless of the display order in Options.
   static const int kFontOptionCount = 5;
+  static constexpr int kApplicationFont = kFontOptionCount;
   static const char *colorSettingKey(int row);
-  static const char *fontFamilySettingKey(int row);
-  static const char *fontSizeSettingKey(int row);
+  static QString fontSettingPrefix(int row);
   void applyFeedViewStyle(QTreeView *view) const;
   void applyNewsViewStyle(NewsView *view, NewsModel *model) const;
   QString defaultColorForOption(int row) const;
   QFont fontForOption(int row) const;
   void setFontForOption(int row, const QFont &font);
-  static QFont defaultFontForOption(int row);
+  static QFont defaultFontForOption(int row, const QFont &base);
 
   bool showSplashScreen_;
   bool showTrayIcon_;
@@ -195,14 +196,10 @@ public:
   QMenu *shareMenu_;
   QMenu *newsSortByMenu_;
 
-  QString newsListFontFamily_;
-  int newsListFontSize_;
-  QString newsTitleFontFamily_;
-  int newsTitleFontSize_;
-  QString newsTextFontFamily_;
-  int newsTextFontSize_;
-  QString notificationFontFamily_;
-  int notificationFontSize_;
+  QFont newsListFont_;
+  QFont newsTitleFont_;
+  QFont newsTextFont_;
+  QFont notificationFont_;
   QString feedsListTextColor_;
   QString feedsListBackgroundColor_;
   QString focusedFeedTextColor_;
@@ -358,7 +355,7 @@ private slots:
   void showMainMenu();
   void slotVisibledFeedsWidget();
   void setFeedRead(int type, int feedId, FeedReedType feedReadType,
-                   NewsTabWidget *widgetTab = 0, int idException = -1);
+                   NewsTabWidget *widgetTab = nullptr, int idException = -1);
   void markFeedRead();
 
   void slotShowAboutDlg();
@@ -514,6 +511,7 @@ private:
   void updateFeedActionText();
   void updateSavePageActionText();
   QModelIndexList selectedFeedIndexes() const;
+  void markFeedsRead(const QList<int> &ids);
   void finishQuitApp();
   QTimer quitTimer_;
   QTimer returnFocusAfterLinkTimer_;
@@ -550,6 +548,9 @@ private:
   void createMenu();
   void createToolBar();
   void createStatusBar();
+  void applyPanelStyles();
+  void applyCategoriesTreeStyle();
+  void applyStatusBarStyle();
   bool canUseTray() const;
   std::function<void()> trayMessageAction_; // JP: 最後に出したトレイの通知を押したときの処理。空なら更新の確認
   void createTray();
@@ -557,7 +558,8 @@ private:
   void createCentralWidget();
   void loadSettingsFeeds();
   void retranslateStrings();
-  void updateTrayWindowActionText();
+  void refreshMenuIcons();
+  void updateTrayWindowAction();
   void recountFeedCategories(const QList<int> &categoriesList);
   quint64 newsFilterRequest_ = 0;
   void applyNewsFilter(QAction *action, bool clicked);
@@ -664,6 +666,8 @@ private:
   QAction *markFeedRead_;
   QAction *feedProperties_;
   QAction *showWindowAct_;
+  QIcon trayHideIcon_;
+  QIcon trayRestoreIcon_;
   QAction *feedKeyUpAct_;
   QAction *feedKeyDownAct_;
   QAction *switchFocusAct_;

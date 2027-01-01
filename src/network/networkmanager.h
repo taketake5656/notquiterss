@@ -20,6 +20,7 @@
 #define NETWORKMANAGER_H
 
 #include <QNetworkAccessManager>
+#include <QSslConfiguration>
 #include <QSslError>
 #include <QStringList>
 
@@ -27,8 +28,10 @@ class NetworkManager : public QNetworkAccessManager
 {
   Q_OBJECT
 public:
-  explicit NetworkManager(bool isThread, QObject *parent = 0);
+  explicit NetworkManager(bool isThread, QObject *parent = nullptr);
   ~NetworkManager();
+
+  static QSslConfiguration platformSslConfiguration();
 
   QNetworkReply *createRequest(QNetworkAccessManager::Operation op,
                                const QNetworkRequest &request,

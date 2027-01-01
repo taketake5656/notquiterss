@@ -25,7 +25,6 @@
 #include "jp/articlestyle.h" // JP:
 #include "jp/articlestyleoption.h" // JP:
 #include "jp/imageblock.h" // JP:
-#include "jp/imagefit.h" // JP:
 
 #include <QAbstractTextDocumentLayout>
 #include <QBuffer>
@@ -53,14 +52,30 @@ namespace {
 const int OriginalFontSize = QTextFormat::UserProperty + 1;
 const int OriginalImageWidth = QTextFormat::UserProperty + 2;
 const int OriginalImageHeight = QTextFormat::UserProperty + 3;
-QImage placeholder() {
-  QImage image(16, 16, QImage::Format_ARGB32_Premultiplied);
-  image.fill(Qt::transparent);
-  QPainter painter(&image);
-  painter.setPen(Qt::gray);
-  painter.drawRect(1, 1, 13, 13);
-  painter.drawLine(2, 13, 13, 2);
-  return image;
+// Keep the fallback intrinsic size for layout. Paint status at the destination
+// so an explicit HTML width and height never stretch a small raster icon.
+const QImage &placeholder() {
+  static const QImage blank = [] {
+    QImage image(16, 16, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    return image;
+  }();
+  return blank;
+}
+
+void drawImageFailure(QPainter *painter, const QRectF &rect, QColor color) {
+  const qreal side = qMin(qreal(20), qMin(rect.width(), rect.height()));
+  if (side < 8) return;
+  QRectF box(0, 0, side - 2, side - 2);
+  box.moveCenter(rect.center());
+  color.setAlphaF(0.55);
+  painter->save();
+  painter->setRenderHint(QPainter::Antialiasing);
+  painter->setPen(QPen(color, 1.5));
+  painter->setBrush(Qt::NoBrush);
+  painter->drawRoundedRect(box, 2, 2);
+  painter->drawLine(box.bottomLeft() + QPointF(1, -1), box.topRight() + QPointF(-1, 1));
+  painter->restore();
 }
 }
 
@@ -87,18 +102,18 @@ public:
         return;
       }
     }
-    // JP: 画像がない間の印を、画像の大きさに引き伸ばさない
-    if (!view_->imagesCache_.contains(QUrl(name))) {
-      doc->resource(QTextDocument::ImageResource, QUrl(name)); // 読み込みは描画のときに始まる
-      static const QImage mark = placeholder();
-      painter->drawImage(QRectF(rect.topLeft(), rect.size().boundedTo(QSizeF(mark.size()))), mark);
-      return;
+    if (!view_->feedIcons_.isEmpty() && name.startsWith(QLatin1String("data:image/png;base64,"))) {
+      const auto icon = view_->feedIcons_.constFind(name);
+      if (icon != view_->feedIcons_.cend()) {
+        icon.value().paint(painter, rect.toRect());
+        return;
+      }
     }
+    const QUrl url(name);
     const bool prev = painter->testRenderHint(QPainter::SmoothPixmapTransform);
     painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
     if (view_->lanczos_ && AppSettings::highQualityImageScaling.get() &&
         painter->device() == view_->viewport()) {
-      const QUrl url(name);
       if (!view_->movies_.contains(url)) {
         const QImage src = view_->imagesCache_.value(url);
         if (!src.isNull()) {
@@ -116,8 +131,17 @@ public:
         }
       }
     }
+    // For images with explicit dimensions, drawing can be the first resource
+    // lookup. Let Qt trigger loadResource() before checking the resulting state.
     base_->drawObject(painter, rect, doc, posInDocument, format);
     painter->setRenderHint(QPainter::SmoothPixmapTransform, prev);
+    if (view_->pending_.contains(url)) {
+      QColor tint = view_->palette().color(QPalette::Text);
+      tint.setAlphaF(0.05);
+      painter->fillRect(rect, tint);
+    } else if (view_->failed_.contains(url)) {
+      drawImageFailure(painter, rect, view_->palette().color(QPalette::Text));
+    }
   }
 private:
   ArticleView *view_;
@@ -173,13 +197,32 @@ void ArticleView::disconnectObjects() {
 
 void ArticleView::beginArticles() {
   ++generation_;
+  titleWeights_.clear();
   preloadTimer_->stop();
   lanczos_->reset();
   images_->reset();
   allowedImages_.clear();
+  feedIcons_.clear();
   pending_.clear();
   failed_.clear();
   requested_ = completed_ = 0;
+}
+
+QString ArticleView::feedIconSource(const QPixmap &favicon) {
+  // Keep a portable PNG for HTML export, but paint the original at the
+  // current screen scale and article zoom, just like a feed list decoration.
+  if (!favicon.isNull()) {
+    QPixmap embedded = favicon;
+    if (embedded.width() > 32 || embedded.height() > 32)
+      embedded = embedded.scaled(32, 32, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    QBuffer png;
+    if (png.open(QIODevice::WriteOnly) && embedded.save(&png, "PNG")) {
+      const QString source = QStringLiteral("data:image/png;base64,") + QString::fromLatin1(png.data().toBase64());
+      feedIcons_.insert(source, AppIcon::feedPixmap(favicon));
+      return source;
+    }
+  }
+  return QStringLiteral("qrc:/icons/feed-default");
 }
 
 QString ArticleView::prepareArticle(const QString &html, const QUrl &base, const QString &prefix,
@@ -220,7 +263,7 @@ void ArticleView::setArticleHtml(const QString &html, bool preservePosition) {
   // spacing.  Keep it at zero so body { margin: 0 } behaves like the old
   // WebKit view instead of adding a second inset around every article.
   doc->setDocumentMargin(0);
-  imageSpans_.clear(); // JP: 切り替え中の大きさの変更で、前の記事の画像の位置を使わない
+  imageSpans_.clear(); // Installing the new document can trigger a resize.
   setDocument(doc);
   if (old) old->deleteLater();
   doc->setHtml(html);
@@ -229,7 +272,6 @@ void ArticleView::setArticleHtml(const QString &html, bool preservePosition) {
   QSet<QUrl> used;
   articleAnchors_.clear();
   anchorPositions_.clear();
-  imageSpans_.clear();
   for (QTextBlock block = doc->begin(); block.isValid(); block = block.next()) {
     for (auto it = block.begin(); !it.atEnd(); ++it) {
       const QTextFragment fragment = it.fragment();
@@ -286,7 +328,7 @@ bool ArticleView::updateArticleReadState(int newsId, bool isNew, bool isRead) {
       ? QStringLiteral("qrc:/icons/article-new")
       : (!isRead ? QStringLiteral("qrc:/icons/article-unread")
                  : QStringLiteral("qrc:/icons/article-read"));
-  const int targetWeight = (isNew || !isRead) ? QFont::Bold : QFont::Normal;
+  const int targetWeight = (isNew || !isRead) ? QFont::Bold : titleWeights_.value(newsId, titleWeight_);
 
   for (QTextBlock block = document()->findBlock(startPos);
        block.isValid() && block.position() < endPos;
@@ -472,6 +514,7 @@ void ArticleView::requestImage(const QUrl &url) {
     if (image.isNull()) {
       failed_.insert(url);
       shrinkFailedImage(url); // JP:
+      viewport()->update();
       ArticleImages::trace("article image unavailable " + ArticleImages::describeUrl(url));
     } else {
       installImage(url, image);
@@ -636,7 +679,8 @@ void ArticleView::scaleImageCursor(QTextCursor &cursor, const QTextCharFormat &f
     image.setProperty(OriginalImageWidth, image.width());
     image.setProperty(OriginalImageHeight, image.height());
   }
-  const QImage pixels = imagesCache_.value(QUrl(image.name()), placeholder());
+  const auto cached = imagesCache_.constFind(QUrl(image.name()));
+  const QImage pixels = cached == imagesCache_.cend() ? placeholder() : cached.value();
   qreal w = image.doubleProperty(OriginalImageWidth);
   qreal h = image.doubleProperty(OriginalImageHeight);
   if (w <= 0 && h <= 0) {
@@ -645,13 +689,12 @@ void ArticleView::scaleImageCursor(QTextCursor &cursor, const QTextCharFormat &f
   }
   else if (w <= 0) w = h * pixels.width() / qMax(1, pixels.height());
   else if (h <= 0) h = w * pixels.height() / qMax(1, pixels.width());
-  // JP: 指定と実際の縦横比が違う画像を、ゆがめずに縮小する
-  else if (imagesCache_.contains(QUrl(image.name()))) {
-    const QSizeF fitted = ImageFit::keepAspect(QSizeF(w, h), pixels.size());
+  else if (cached != imagesCache_.cend()) {
+    const QSizeF fitted = ArticleContent::fitImage(QSizeF(w, h), pixels.size());
     w = fitted.width();
     h = fitted.height();
   }
-  // JP: 読み込めなかった画像は、印の大きさにする
+  // JP: 読み込めなかった画像は、印の大きさにする（本家は指定の大きさの空白を残す）
   if (failed_.contains(QUrl(image.name())) && (w > pixels.width() || h > pixels.height())) {
     w = pixels.width();
     h = pixels.height();
@@ -748,9 +791,11 @@ QUrl ArticleView::imageAt(const QPoint &pos) const {
   cursor.movePosition(QTextCursor::NextCharacter, QTextCursor::KeepAnchor);
   return cursor.charFormat().isImageFormat() ? QUrl(cursor.charFormat().toImageFormat().name()) : QUrl();
 }
-QString ArticleView::exportHtml() const {
+QString ArticleView::exportHtml(const QString &title) const {
   // Export the article, excluding application controls and resource-only icons.
   QScopedPointer<QTextDocument> copy(document()->clone());
+  // QTextDocument::toHtml() writes the title verbatim.
+  copy->setMetaInformation(QTextDocument::DocumentTitle, title.toHtmlEscaped());
   QList<QTextCursor> runs;
   for (QTextBlock block = copy->begin(); block.isValid(); block = block.next()) {
     for (auto it = block.begin(); !it.atEnd(); ++it) {

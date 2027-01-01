@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "jp/wizardbackbutton.h"
+#include "widgets/wizardbackbutton.h"
 
 #include <QWizardPage>
 #include <QtTest>
@@ -21,17 +21,17 @@ private slots:
   {
     QWizard wizard;
     wizard.setWizardStyle(QWizard::ModernStyle);
-    wizard.setOptions(QWizard::NoBackButtonOnStartPage);
     WizardBackButton::hide(&wizard);
+    wizard.setOptions(QWizard::NoBackButtonOnStartPage);
     for (int i = 0; i < 2; ++i) wizard.addPage(new QWizardPage);
     wizard.show();
     QVERIFY(QTest::qWaitForWindowExposed(&wizard));
     QCOMPARE(visibleArrows(wizard), 0);
-    // ページを切り替えても「←」は戻らず、下の「戻る」は使える
+
     wizard.next();
     QCOMPARE(visibleArrows(wizard), 0);
     QVERIFY(wizard.button(QWizard::BackButton)->isVisible());
-    wizard.back();
+    wizard.button(QWizard::BackButton)->click();
     QCOMPARE(wizard.currentId(), 0);
     QCOMPARE(visibleArrows(wizard), 0);
   }

@@ -22,6 +22,7 @@
 #include "commandline.h"
 #include "projectmetadata.h"
 #include <cstdio>
+#include <cstdlib>
 #ifdef Q_OS_UNIX
 #include <QSocketNotifier>
 #include <cerrno>
@@ -30,6 +31,27 @@
 #include <unistd.h>
 
 namespace {
+#if !defined(Q_OS_DARWIN) && !defined(Q_OS_ANDROID)
+bool hasDisplayOrQtOverride(const QStringList &arguments)
+{
+  if (!qEnvironmentVariableIsEmpty("DISPLAY") ||
+      !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY") ||
+      !qEnvironmentVariableIsEmpty("WAYLAND_SOCKET") ||
+      !qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM"))
+    return true;
+
+  // Qt consumes its own options during QApplication construction.
+  for (int i = 1; i + 1 < arguments.size(); ++i) {
+    const QString &arg = arguments.at(i);
+    if (arg == "--") break;
+    if ((arg == "-platform" || arg == "--platform" ||
+         arg == "-display" || arg == "--display") && !arguments.at(i + 1).isEmpty())
+      return true;
+  }
+  return false;
+}
+#endif
+
 volatile sig_atomic_t sigtermWriteFd = -1;
 
 void notifySigterm(int)
@@ -86,20 +108,35 @@ int main(int argc, char **argv)
     std::fwrite(text.constData(), 1, size_t(text.size()), stdout);
     return 0;
   }
+#if defined(Q_OS_UNIX) && !defined(Q_OS_DARWIN) && !defined(Q_OS_ANDROID)
+  if (!hasDisplayOrQtOverride(arguments)) {
+    std::fprintf(stderr, "%s: No graphical display available. An X11 or Wayland session is required.\n",
+                 qUtf8Printable(ProjectMetadata::name()));
+    return EXIT_FAILURE;
+  }
+#endif
   if (options.debug) LogFile::enableConsole();
   qInstallMessageHandler(LogFile::msgHandler);
 
 #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
   QApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
   QApplication::setAttribute(Qt::AA_UseHighDpiPixmaps);
-#if (defined(Q_OS_WIN) || defined(Q_OS_LINUX)) && QT_VERSION >= QT_VERSION_CHECK(5, 14, 0)
+#if defined(Q_OS_WIN) || defined(Q_OS_LINUX)
   // Preserve fractional display scales on Windows and Linux, as Qt 6 does by default.
   QGuiApplication::setHighDpiScaleFactorRoundingPolicy(
       Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
 #endif
 #endif
 
+#if defined(Q_OS_WIN) && QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+  // Qt gives -platform precedence over the environment. Leave user overrides intact.
+  const bool overridePlatform = !qEnvironmentVariableIsSet("QT_QPA_PLATFORM") &&
+      Globals::useGdiFontsAtStartup() && qputenv("QT_QPA_PLATFORM", "windows:nodirectwrite");
+#endif
   MainApplication app(argc, argv);
+#if defined(Q_OS_WIN) && QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+  if (overridePlatform) qunsetenv("QT_QPA_PLATFORM");
+#endif
 
   if (app.isClosing())
     return app.startupExitCode();

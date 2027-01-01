@@ -29,6 +29,7 @@
 #include "app/mainapplication.h"
 #include "downloads/downloadmanager.h"
 #include "preferences/settings.h"
+#include "preferences/fontstyle.h"
 #include "sharing/shareservice.h"
 #include "articles/cleanup/newsretention.h"
 #include "articles/rendering/articlecontent.h"
@@ -173,24 +174,9 @@ NewsTabWidget::NewsTabWidget(QWidget *parent, TabType type, int feedId, int feed
     layout->addWidget(newsTabWidgetSplitter_);
   setLayout(layout);
 
-  if (type_ < TabTypeDownloads) {
+  if (supportsArticles()) {
     newsTabWidgetSplitter_->setHandleWidth(1);
-
-    if ((mainWindow_->browserPosition_ == RIGHT_POSITION) ||
-        (mainWindow_->browserPosition_ == LEFT_POSITION)) {
-      newsTabWidgetSplitter_->setOrientation(Qt::Horizontal);
-      newsTabWidgetSplitter_->setStyleSheet(
-            QString("QSplitter::handle {background: qlineargradient("
-                    "x1: 0, y1: 0, x2: 0, y2: 1,"
-                    "stop: 0 %1, stop: 0.07 %2);}").
-            arg(newsPanelWidget_->palette().window().color().name()).
-            arg(qApp->palette().color(QPalette::Mid).name()));
-    } else {
-      newsTabWidgetSplitter_->setOrientation(Qt::Vertical);
-      newsTabWidgetSplitter_->setStyleSheet(
-            QString("QSplitter::handle {background: %1; margin-top: 1px; margin-bottom: 1px;}").
-            arg(qApp->palette().color(QPalette::Mid).name()));
-    }
+    updateSplitterOrientation();
   }
 
   connect(this, &NewsTabWidget::signalSetTextTab, mainWindow_, &MainWindow::setTextTitle);
@@ -235,6 +221,16 @@ void NewsTabWidget::createNewsList()
   newsHeader_ = new NewsHeader(newsModel_, newsView_);
 
   newsView_->setModel(newsModel_);
+  connect(feedsModel_, &FeedsModel::articleFontsChanged, this, [this](const QSet<int> &ids) {
+    newsView_->doItemsLayout();
+    const auto current = newsView_->currentIndex();
+    // A feed can have a current row while its article pane is intentionally blank.
+    const bool displayed = mainWindow_->newsLayout_ == 1 ? newspaperFeeds_.intersects(ids)
+        : current.isValid() && !articleView_->document()->isEmpty() &&
+          ids.contains(newsModel_->dataField(current.row(), "feedId").toInt());
+    if (displayed)
+      reloadDisplayedArticle();
+  });
   newsView_->setHeader(newsHeader_);
 
   newsHeader_->init();
@@ -263,9 +259,6 @@ void NewsTabWidget::createNewsList()
 
   newsPanelWidget_ = new QWidget(this);
   newsPanelWidget_->setObjectName("newsPanelWidget_");
-  newsPanelWidget_->setStyleSheet(
-        QString("#newsPanelWidget_ {border-bottom: 1px solid %1;}").
-        arg(qApp->palette().color(QPalette::Mid).name()));
 
   newsPanelWidget_->setLayout(newsPanelLayout);
   if (!mainWindow_->newsToolbarToggle_->isChecked())
@@ -386,21 +379,20 @@ void NewsTabWidget::createArticleWidget()
   connect(mainWindow_->autoLoadImagesToggle_, &QAction::triggered, this, [this] { setAutoLoadImages(); });
 }
 
-/** @brief Reapply all visual state derived from the active theme/settings.
- *----------------------------------------------------------------------------*/
-void NewsTabWidget::refreshAppearance(bool reloadArticle)
+void NewsTabWidget::updateSplitterOrientation()
 {
-  if (type_ == TabTypeDownloads) return;
+  const auto position = mainWindow_->browserPosition_;
+  newsTabWidgetSplitter_->setOrientation(
+      position == RIGHT_POSITION || position == LEFT_POSITION ? Qt::Horizontal : Qt::Vertical);
+  applyPanelStyle();
+}
 
-  const QColor background = qApp->palette().color(QPalette::Base);
+void NewsTabWidget::applyPanelStyle()
+{
   const QString divider = qApp->palette().color(QPalette::Mid).name();
-  newsIconMovie_->setFileName(background.lightness() < 128
-      ? ":/icons/article-loading-dark" : ":/icons/article-loading-light");
-
   newsPanelWidget_->setStyleSheet(
         QString("#newsPanelWidget_ {border-bottom: 1px solid %1;}").arg(divider));
-  if ((mainWindow_->browserPosition_ == RIGHT_POSITION) ||
-      (mainWindow_->browserPosition_ == LEFT_POSITION)) {
+  if (newsTabWidgetSplitter_->orientation() == Qt::Horizontal) {
     newsTabWidgetSplitter_->setStyleSheet(
           QString("QSplitter::handle {background: qlineargradient("
                   "x1: 0, y1: 0, x2: 0, y2: 1,"
@@ -412,7 +404,19 @@ void NewsTabWidget::refreshAppearance(bool reloadArticle)
           QString("QSplitter::handle {background: %1; margin-top: 1px; margin-bottom: 1px;}").
           arg(divider));
   }
+}
 
+/** @brief Reapply all visual state derived from the active theme/settings.
+ *----------------------------------------------------------------------------*/
+void NewsTabWidget::refreshAppearance(bool reloadArticle)
+{
+  if (type_ == TabTypeDownloads) return;
+
+  const QColor background = qApp->palette().color(QPalette::Base);
+  newsIconMovie_->setFileName(background.lightness() < 128
+      ? ":/icons/article-loading-dark" : ":/icons/article-loading-light");
+
+  applyPanelStyle();
   mainWindow_->applyNewsViewStyle(newsView_, newsModel_);
 
   Settings settings;
@@ -421,11 +425,13 @@ void NewsTabWidget::refreshAppearance(bool reloadArticle)
   QFile file(mainApp->absolutePath(styleSheetNews));
   const QByteArray styleData = file.open(QFile::ReadOnly)
       ? file.readAll() : Common::readAllFileByteContents(":/style/newsStyle");
+  const QFont &textFont = mainWindow_->newsTextFont_;
+  const QFont &titleFont = mainWindow_->newsTitleFont_;
   cssString_ = QString::fromUtf8(styleData).
-      arg(mainWindow_->newsTextFontFamily_).
-      arg(mainWindow_->newsTextFontSize_).
-      arg(mainWindow_->newsTitleFontFamily_).
-      arg(mainWindow_->newsTitleFontSize_).
+      arg(textFont.family()).
+      arg(textFont.pointSizeF()).
+      arg(titleFont.family()).
+      arg(titleFont.pointSizeF()).
       arg(0).
       arg(qApp->palette().color(QPalette::Dark).name()).
       arg(mainWindow_->newsBackgroundColor_).
@@ -438,7 +444,12 @@ void NewsTabWidget::refreshAppearance(bool reloadArticle)
   file.close();
   cssString_.replace(QRegularExpression("\\.title\\s*\\{"), ".title, .title a {");
 
-  articleView_->setFont(QFont(mainWindow_->newsTextFontFamily_, mainWindow_->newsTextFontSize_));
+  // Leave custom stylesheet placeholders intact and let explicit CSS win.
+  cssString_.prepend(QStringLiteral("body, td { %1 }\n.title, .title a { %2 }\n")
+                     .arg(FontStyle::css(textFont), FontStyle::css(titleFont)));
+  if (reloadArticle) newsView_->doItemsLayout();
+  articleView_->setTitleWeight(titleFont.weight());
+  articleView_->setFont(textFont);
   QPalette articlePalette = qApp->palette();
   articlePalette.setColor(QPalette::Base, QColor(mainWindow_->newsBackgroundColor_));
   articlePalette.setColor(QPalette::Text, QColor(mainWindow_->newsTextColor_));
@@ -468,20 +479,18 @@ void NewsTabWidget::reloadArticles(int newsId)
   reloadDisplayedArticle();
 }
 
-/** @brief Read settings from ini-file
- *----------------------------------------------------------------------------*/
-void NewsTabWidget::setSettings(bool init, bool newTab)
+void NewsTabWidget::setSettings(SettingsMode mode)
 {
-  if (type_ == TabTypeDownloads) return;
+  if (!supportsArticles()) return;
 
-  if (newTab) {
+  if (mode != SettingsMode::ReuseTab) {
     newsTabWidgetSplitter_->restoreState(mainWindow_->articleLayout_.splitterState);
     mainWindow_->setToolBarIconSize(newsToolBar_, AppSettings::newsToolBarIconSize.get());
   }
 
   QModelIndex feedIndex = feedsModel_->indexById(feedId_);
 
-  if (init) {
+  if (mode == SettingsMode::NewTab || mode == SettingsMode::ReuseTab) {
     if (type_ == TabTypeFeed) {
       const int displayEmbeddedImages =
           feedsModel_->dataField(feedIndex, "displayEmbeddedImages").toInt();
@@ -497,14 +506,15 @@ void NewsTabWidget::setSettings(bool init, bool newTab)
     articleView_->setZoomFactor(qreal(mainWindow_->defaultZoomPages_)/100.0);
   }
 
-  if (init && newTab)
+  // Options refreshes all tabs together, including the active article.
+  if (mode == SettingsMode::NewTab)
     refreshAppearance(false);
-  else if (!init)
+  else if (mode == SettingsMode::ActivateTab)
     reloadDisplayedArticle();
   setAutoLoadImages(false);
   articleView_->setPreloadPages(effectivePreloadPages());
 
-  if (!newTab)
+  if (mode == SettingsMode::ReuseTab)
     newsModel_->setFilter("feedId=-1");
   newsHeader_->setColumns(feedIndex);
   if (type_ == TabTypeFeed && feedIndex.isValid()) {
@@ -1034,7 +1044,6 @@ void NewsTabWidget::markNewsRead()
   const int idCol = newsModel_->fieldIndex(QStringLiteral("id"));
   const int feedIdCol = newsModel_->fieldIndex(QStringLiteral("feedId"));
   const int readCol = newsModel_->fieldIndex(QStringLiteral("read"));
-  const int newCol = newsModel_->fieldIndex(QStringLiteral("new"));
 
   bool markRead = false;
   for (int i = cnt - 1; i >= 0; --i) {
@@ -1046,14 +1055,16 @@ void NewsTabWidget::markNewsRead()
 
   for (int i = cnt - 1; i >= 0; --i) {
     const int row = indexes.at(i).row();
-    newsModel_->setData(newsModel_->index(row, newCol), 0);
-    newsModel_->setData(newsModel_->index(row, readCol), markRead ? 1 : 0);
+    if (!newsModel_->applyReadState(row, markRead)) continue;
 
     updatedIds.append(newsModel_->index(row, idCol).data(Qt::EditRole).toInt());
     feedIds.insert(newsModel_->index(row, feedIdCol).data(Qt::EditRole).toInt());
   }
 
-  if (!execBatchNewsUpdate(QStringLiteral("UPDATE news SET new=0, read=?"), updatedIds, {markRead ? 1 : 0})) {
+  const QString sql = markRead
+      ? NewsModel::markReadSql()
+      : QStringLiteral("UPDATE news SET read=0, new=0");
+  if (!execBatchNewsUpdate(sql, updatedIds)) {
     revertAndRefreshNewsModel();
     return;
   }
@@ -1105,8 +1116,7 @@ void NewsTabWidget::markAllNewsRead()
 
   if (updatedIds.isEmpty()) return;
 
-  if (!execBatchNewsUpdate(QStringLiteral("UPDATE news SET read = CASE WHEN read = 0 THEN 1 ELSE read END, new = 0"),
-                           updatedIds)) {
+  if (!execBatchNewsUpdate(NewsModel::markReadSql(), updatedIds)) {
     return;
   }
 
@@ -1177,6 +1187,7 @@ void NewsTabWidget::markNewsStar()
 
   for (int i = cnt - 1; i >= 0; --i) {
     const QModelIndex curIndex = indexes.at(i);
+    if (curIndex.data(Qt::EditRole).toInt() == (markStar ? 1 : 0)) continue;
     newsModel_->setData(curIndex, markStar ? 1 : 0);
     updatedIds.append(newsModel_->index(curIndex.row(), idCol).data(Qt::EditRole).toInt());
   }
@@ -1327,10 +1338,9 @@ QString NewsTabWidget::formatArticleDate(int row) const
   const QDateTime dtLocal = FeedDate::articleLocalTime(
       newsModel_->dataField(row, "published").toString(),
       newsModel_->dataField(row, "received").toString());
-  // JP: 簡略表示が無効なら、記事欄でも今日の記事に日付を付ける
-  if (mainWindow_->simplifiedDateTime_ && QDateTime::currentDateTime().date() <= dtLocal.date())
-    return dtLocal.toString(mainWindow_->formatTime_);
-  return dtLocal.toString(mainWindow_->formatDate_ + " " + mainWindow_->formatTime_);
+  const bool timeOnly = mainWindow_->simplifiedDateTime_ && QDate::currentDate() <= dtLocal.date();
+  return FeedDate::display(dtLocal, timeOnly ? FeedDate::Display::Time : FeedDate::Display::Both,
+                           mainWindow_->formatDate_, mainWindow_->formatTime_);
 }
 
 NewsTabWidget::CachedArticle NewsTabWidget::prepareCachedArticle(
@@ -1478,10 +1488,15 @@ void NewsTabWidget::updateArticleView(QModelIndex index, bool preservePosition)
 
   const CachedArticle &cached = prepareCachedArticle(row, newsIdInt, baseUrl, feedIndex, *bodies);
 
+  const auto *fonts = feedsModel_->articleFonts(feedId);
   QString titleString = escapeHtmlAttr(newsModel_->dataField(row, "title").toString());
   if (!linkString.isEmpty()) {
-    titleString = QString("<a href=\"%1\" class=\"unread\">%2</a>").
-        arg(linkString, titleString);
+    // Keep the historical emphasis only for inherited, normal-weight titles.
+    const QString titleStyle = (!fonts || !(*fonts)[LanguageFonts::Title]) &&
+        mainWindow_->newsTitleFont_.weight() == QFont::Normal
+        ? QStringLiteral("unread") : QStringLiteral("read");
+    titleString = QString("<a href=\"%1\" class=\"%2\">%3</a>").
+        arg(linkString, titleStyle, titleString);
   }
 
   const QString dateString = formatArticleDate(row);
@@ -1490,15 +1505,16 @@ void NewsTabWidget::updateArticleView(QModelIndex index, bool preservePosition)
       .arg(newsId, getHtmlLabels(row));
 
   const bool ltr = !feedsModel_->dataField(directionIndex, "layoutDirection").toInt();
-  const QString cssStr = cssString_.
+  QString cssStr = cssString_.
       arg(ltr ? "left" : "right").  // text-align
       arg(ltr ? "ltr" : "rtl").    // direction
       arg(ltr ? "right" : "left");  // "Date" text-align
 
   const QString separatorColor = qApp->palette().color(QPalette::Dark).name();
-  QString htmlStr = (ltr ? htmlString_ : htmlRtlString_)
-      .arg(cssStr, titleString, dateString, authorString,
-           cached.sanitizedContent, separatorColor);
+  QString article = ltr ? htmlString_ : htmlRtlString_;
+  if (fonts) LanguageFonts::styleArticle(article, cssStr, feedId, *fonts);
+  QString htmlStr = article.arg(cssStr, titleString, dateString, authorString,
+                                cached.sanitizedContent, separatorColor);
 
   // QTextDocument lays out the standalone zero-width anchor before the table
   // as a real text line.  Put it inside the existing title row instead so it
@@ -1572,6 +1588,8 @@ void NewsTabWidget::loadNewspaper(int refresh)
   articleView_->setPreloadPages(effectivePreloadPages());
 
   QHash<int, QString> feedIconHtmlById;
+  newspaperFeeds_.clear();
+  QHash<int, QString> templatesByFeed;
   QString cssStr = cssString_.arg(ltr ? "left" : "right")
       .arg(ltr ? "ltr" : "rtl").arg(ltr ? "right" : "left");
   QString body;
@@ -1607,16 +1625,7 @@ void NewsTabWidget::loadNewspaper(int refresh)
 
     auto feedIconIt = feedIconHtmlById.constFind(feedId);
     if (feedIconIt == feedIconHtmlById.cend()) {
-      QString source = QStringLiteral("qrc:/icons/feed-default");
-      QPixmap icon = feedsModel_->customFeedPixmap(feedIndex);
-      if (!icon.isNull()) {
-        // Keep up to 2x resolution for the 16px newspaper icon.
-        if (icon.width() > 32 || icon.height() > 32)
-          icon = icon.scaled(32, 32, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-        QBuffer png;
-        if (png.open(QIODevice::WriteOnly) && icon.save(&png, "PNG"))
-          source = QStringLiteral("data:image/png;base64,") + QString::fromLatin1(png.data().toBase64());
-      }
+      const QString source = articleView_->feedIconSource(feedsModel_->customFeedPixmap(feedIndex));
       const QString iconHtml = QStringLiteral("<img width='16' height='16' class='%1' src=\"%2\"/>")
           .arg(ArticleLinks::iconClass(), escapeHtmlAttr(source));
       feedIconIt = feedIconHtmlById.insert(feedId, iconHtml);
@@ -1653,13 +1662,21 @@ void NewsTabWidget::loadNewspaper(int refresh)
         " &nbsp; " % openBrowserAction % " &nbsp; " % deleteAction;
 
     const QString border = (idx + 1 == rowCount) ? QStringLiteral("0") : QStringLiteral("1");
-    if (ltr) {
-      htmlStr = newspaperHtml_.arg(newsId, border, readImg, feedImg, titleString,
-                                   dateString, authorString, cached.sanitizedContent, actionNews);
-    } else {
-      htmlStr = newspaperHtmlRtl_.arg(newsId, border, readImg, feedImg, titleString,
-                                      dateString, authorString, cached.sanitizedContent, actionNews);
+    newspaperFeeds_.insert(feedId);
+    QString article = ltr ? newspaperHtml_ : newspaperHtmlRtl_;
+    if (const auto *fonts = feedsModel_->articleFonts(feedId)) {
+      auto entry = templatesByFeed.constFind(feedId);
+      if (entry == templatesByFeed.cend()) {
+        LanguageFonts::styleArticle(article, cssStr, feedId, *fonts);
+        templatesByFeed.insert(feedId, article);
+      } else {
+        article = entry.value();
+      }
+      if ((*fonts)[LanguageFonts::Title])
+        articleView_->setArticleTitleWeight(newsIdInt, (*fonts)[LanguageFonts::Title]->weight());
     }
+    htmlStr = article.arg(newsId, border, readImg, feedImg, titleString,
+                          dateString, authorString, cached.sanitizedContent, actionNews);
 
     body += htmlStr;
   }
@@ -1809,23 +1826,7 @@ void NewsTabWidget::setBrowserPosition()
     newsTabWidgetSplitter_->insertWidget(1, newsTabWidgetSplitter_->widget(idx));
   }
 
-  switch (mainWindow_->browserPosition_) {
-  case RIGHT_POSITION: case LEFT_POSITION:
-    newsTabWidgetSplitter_->setOrientation(Qt::Horizontal);
-    newsTabWidgetSplitter_->setStyleSheet(
-          QString("QSplitter::handle {background: qlineargradient("
-                  "x1: 0, y1: 0, x2: 0, y2: 1,"
-                  "stop: 0 %1, stop: 0.07 %2);}").
-          arg(newsPanelWidget_->palette().window().color().name()).
-          arg(qApp->palette().color(QPalette::Mid).name()));
-    break;
-  default:
-    newsTabWidgetSplitter_->setOrientation(Qt::Vertical);
-    newsTabWidgetSplitter_->setStyleSheet(
-          QString("QSplitter::handle {background: %1; margin-top: 1px; margin-bottom: 1px;}").
-          arg(qApp->palette().color(QPalette::Mid).name()));
-  }
-
+  updateSplitterOrientation();
   newsTabWidgetSplitter_->setChildrenCollapsible(false);
 }
 
@@ -2333,7 +2334,6 @@ QString NewsTabWidget::getHtmlLabels(int row)
     if (strLabelIdList.contains(item->text(2))) {
       strLabelIdList.removeOne(item->text(2));
       const QString source = item->data(0, CategoriesTreeWidget::ImageRole).toString();
-      // JP: アイコンのないラベルは名前だけを表示する
       if (!item->icon(0).isNull())
         labelsString.append(QStringLiteral("<td><img width='16' height='16' class='%1' "
                                            "src=\"%2\"/></td>")

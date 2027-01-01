@@ -16,6 +16,7 @@
 * You should have received a copy of the GNU General Public License
 * along with this program.  If not, see <https://www.gnu.org/licenses/>.
 * ============================================================ */
+#include "preferences/fontstyle.h"
 #include "mainwindow.h"
 #include "database/database.h"
 #include "widgets/appicon.h"
@@ -33,7 +34,6 @@
 #include "common/common.h"
 #include "app/mainapplication.h"
 #include "preferences/settings.h"
-#include "jp/jpdefaults.h" // JP:
 #include "jp/articlestyleoption.h" // JP:
 #include "jp/imageblock.h" // JP:
 #include "jp/duplicates/duplicatelist.h" // JP:
@@ -69,9 +69,10 @@ void selectComboData(QComboBox *combo, const QString &value)
   for (int i = 0; i < combo->count(); ++i) {
     if (combo->itemData(i).toString() == value) {
       combo->setCurrentIndex(i);
-      break;
+      return;
     }
   }
+  if (combo->isEditable()) combo->setEditText(value);
 }
 }
 
@@ -253,7 +254,7 @@ const MainWindow::SettingBindings::IntComboSetting MainWindow::SettingBindings::
 };
 
 const MainWindow::SettingBindings::ComboDataSetting MainWindow::SettingBindings::kComboData[] = {
-  { "formatData",     &MainWindow::formatDate_,     "yyyy/MM/dd",     OPT_PAGE_WIDGET(feedsPage, formatDate_),     OptionsDialog::PageFeeds },
+  { "formatData",     &MainWindow::formatDate_,     "yyyy/MM/dd",     OPT_PAGE_WIDGET(feedsPage, formatDate_),     OptionsDialog::PageFeeds }, // JP: 既定の表記
   { "formatTime",     &MainWindow::formatTime_,     "hh:mm",          OPT_PAGE_WIDGET(feedsPage, formatTime_),     OptionsDialog::PageFeeds },
   { "mainNewsFilter", &MainWindow::mainNewsFilter_, "filterNewsAll_", OPT_PAGE_WIDGET(feedsPage, mainNewsFilter_), OptionsDialog::PageFeeds },
 };
@@ -280,6 +281,7 @@ const MainWindow::SettingBindings::AppBoolCheckSetting MainWindow::SettingBindin
   { &AppSettings::updateCheckEnabled,      OPT_PAGE_WIDGET(generalPage, updateCheckEnabled_),      OptionsDialog::PageGeneral },
   { &AppSettings::storeDBMemory,           OPT_PAGE_WIDGET(generalPage, storeDBMemory_),           OptionsDialog::PageGeneral },
   { &AppSettings::highQualityImageScaling, OPT_PAGE_WIDGET(browserPage, highQualityImageScaling_), OptionsDialog::PageBrowser },
+  { &AppSettings::sharpenFavicons, OPT_PAGE_WIDGET(fontsColorsPage, sharpenFavicons_), OptionsDialog::PageFontsColors },
 };
 
 const MainWindow::SettingBindings::AppIntSpinSetting MainWindow::SettingBindings::kAppIntSpin[] = {
@@ -323,12 +325,17 @@ void MainWindow::loadSettings()
 #endif
 
   for (int row = 0; row < kFontOptionCount; ++row) {
-    const QFont def = defaultFontForOption(row);
-    const QString family = settings.value(fontFamilySettingKey(row), def.family()).toString();
-    const int size = settings.value(fontSizeSettingKey(row), def.pointSize()).toInt();
-    setFontForOption(row, QFont(family, size));
+    const QString key = fontSettingPrefix(row);
+    QFont font = defaultFontForOption(row, qApp->font());
+    const QString family = settings.value(key + "Family").toString();
+    const qreal size = settings.value(key + "Size", font.pointSizeF()).toDouble();
+    if (!family.isEmpty()) font = QFont(family);
+    if (size > 0) font.setPointSizeF(size);
+    FontStyle::apply(font, settings.value(key + "Style").toStringList());
+    setFontForOption(row, font);
   }
 
+  feedsModel_->setLanguageRules(LanguageFonts::decode(settings.value("languageFonts").toByteArray()));
   feedsModel_->formatDate_ = formatDate_;
   feedsModel_->formatTime_ = formatTime_;
   avoidedOldNewsDate_ = settings.value("avoidedOldNewsDate").toDate();
@@ -535,10 +542,14 @@ void MainWindow::saveSettings()
 
   for (int row = 0; row < kFontOptionCount; ++row) {
     const QFont f = fontForOption(row);
-    settings.setValue(fontFamilySettingKey(row), f.family());
-    settings.setValue(fontSizeSettingKey(row), f.pointSize());
+    const QString key = fontSettingPrefix(row);
+    settings.setValue(key + "Family", f.family());
+    settings.setValue(key + "Size", f.pointSizeF());
+    settings.setValue(key + "Style", FontStyle::attributes(f));
   }
 
+  if (feedsModel_->languageRules().isEmpty()) settings.remove("languageFonts");
+  else settings.setValue("languageFonts", LanguageFonts::encode(feedsModel_->languageRules()));
   settings.setValue("avoidedOldNewsDate", avoidedOldNewsDate_);
   settings.setValue("downloadLocation", downloadLocation_);
   settings.setValue("preloadNewspaperPages", preloadNewspaperPages_);
@@ -685,6 +696,8 @@ void MainWindow::initOptionPage(int page)
     auto *p = optionsDialog_->feedsPage();
     p->updateFeedsStartUp_->setChecked(AppSettings::autoUpdatefeedsStartUp.get());
     p->setOpeningFeed(openingFeedAction_);
+    const int doubleClick = p->feedDoubleClickAction_->findData(AppSettings::feedDoubleClickAction.get());
+    p->feedDoubleClickAction_->setCurrentIndex(qMax(0, doubleClick));
     p->openArticleOnFeedSelection_->setChecked(openArticleOnFeedSelection_);
     if (!avoidedOldNewsDate_.isNull() && avoidedOldNewsDate_.isValid()) {
       p->avoidedOldNewsDate_->setSelectedDate(avoidedOldNewsDate_);
@@ -706,10 +719,14 @@ void MainWindow::initOptionPage(int page)
   case OptionsDialog::PageFontsColors: {
     auto *p = optionsDialog_->fontsColorsPage();
     selectComboData(p->theme_, mainApp->applicationStyle().id);
+    p->setFontOptionValue(kApplicationFont, qApp->font());
     selectComboData(p->iconStyle_, AppSettings::iconStyle.get());
+#if defined(Q_OS_WIN) && QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+    p->useGdiFonts_->setChecked(AppSettings::useGdiFonts.get());
+#endif
     for (int row = 0; row < kFontOptionCount; ++row)
       p->setFontOptionValue(row, fontForOption(row));
-    p->setFontOptionValue(JpDefaults::uiFontRow, qApp->font()); // JP: 画面全体のフォント
+    p->languageFonts_->initialize(feedsModel_->languageRules(), feedsModel_->subscriptionLanguages());
     for (int row = 0; row < kColorOptionCount; ++row)
       p->setColorOptionValue(row, colorValueForOption(row), customColorRows_.contains(row));
     break;
@@ -899,7 +916,9 @@ void MainWindow::showOptionDlg(int index)
   for (const auto &s : SettingBindings::kComboData) {
     if (optionsDialog_->isPageSaveEligible(s.page)) {
       QComboBox *combo = s.widget(optionsDialog_);
-      if (combo->currentIndex() >= 0)
+      if (combo->isEditable())
+        this->*(s.member) = FeedsSettingsPage::formatPattern(combo);
+      else if (combo->currentIndex() >= 0)
         this->*(s.member) = combo->itemData(combo->currentIndex()).toString();
     }
   }
@@ -973,6 +992,7 @@ void MainWindow::showOptionDlg(int index)
       QTimer::singleShot(0, this, [this] { DuplicateList::refreshAll(this); });
     updateFeedsStartUp = p->updateFeedsStartUp_->isChecked();
     openingFeedAction_ = p->getOpeningFeed();
+    AppSettings::feedDoubleClickAction.set(p->feedDoubleClickAction_->currentData().toInt());
     openArticleOnFeedSelection_ = p->openArticleOnFeedSelection_->isChecked();
 
     feedsModel_->formatDate_ = formatDate_;
@@ -1006,23 +1026,27 @@ void MainWindow::showOptionDlg(int index)
     auto *p = optionsDialog_->fontsColorsPage();
     feedsModel_->defaultIconFeeds_ = defaultIconFeeds_;
     themeId = p->theme_->currentData().toString();
+    mainApp->setInterfaceFont(p->fontOptionValue(kApplicationFont));
     AppSettings::iconStyle.set(p->iconStyle_->currentData().toString());
-    for (int row = 0; row < kFontOptionCount; ++row) {
-      const QFont selected = p->fontOptionValue(row);
-      QFont font = fontForOption(row);
-      font.setFamily(selected.family());
-      font.setPointSize(selected.pointSize());
-      setFontForOption(row, font);
-    }
-    JpDefaults::setUiFont(p->fontOptionValue(JpDefaults::uiFontRow)); // JP:
+    AppIcon::setFaviconSharpening(p->sharpenFavicons_->isChecked());
+#if defined(Q_OS_WIN) && QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+    if (p->useGdiFonts_->isChecked() != AppSettings::useGdiFonts.get())
+      AppSettings::useGdiFonts.set(p->useGdiFonts_->isChecked());
+#endif
+    for (int row = 0; row < kFontOptionCount; ++row)
+      setFontForOption(row, p->fontOptionValue(row));
+    feedsModel_->setLanguageRules(p->languageFonts_->rules());
 
     for (int row = 0; row < kColorOptionCount; ++row) {
-      setColorValueForOption(row, p->colorOptionValue(row));
-      if (p->isCustomColor(row))
+      if (p->isCustomColor(row)) {
         customColorRows_.insert(row);
-      else
+        setColorValueForOption(row, p->colorOptionValue(row));
+      } else {
         customColorRows_.remove(row);
+      }
     }
+    // The system palette may have changed while Options was open.
+    setThemeColorDefaults();
   }
 
   delete optionsDialog_;
@@ -1044,7 +1068,7 @@ void MainWindow::showOptionDlg(int index)
   if (currentNewsTab != nullptr) {
     if (currentNewsTab->type_ < NewsTabWidget::TabTypeDownloads)
       currentNewsTab->newsHeader_->captureColumnLayout(currentNewsTab);
-    currentNewsTab->setSettings(false);
+    currentNewsTab->setSettings(NewsTabWidget::SettingsMode::ApplyOptions);
   }
   if (!themeChanged) refreshApplicationAppearance();
   qInfo().noquote() << QStringLiteral("[perf] MainWindow::showOptionDlg apply: %1 ms")

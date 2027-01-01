@@ -35,16 +35,11 @@
 #include "preferences/settings.h"
 #include "jp/duplicates/duplicatenews.h" // JP:
 #include "jp/duplicates/duplicateoption.h" // JP:
-#include "jp/webview/feedbody.h" // JP:
 
 #include <QDebug>
 #include <QElapsedTimer>
 #include <QRegularExpression>
 #include <QThread>
-#include <QDesktopServices>
-#if defined(Q_OS_WIN)
-#include <windows.h>
-#endif
 
 namespace {
 QString literalTitlePattern(QString title)
@@ -198,8 +193,6 @@ ParseObject::ParseObject(QObject *parent)
   parseTimer_->setSingleShot(true);
   parseTimer_->setInterval(10);
   connect(parseTimer_, &QTimer::timeout, this, &ParseObject::getQueuedXml, Qt::QueuedConnection);
-
-  connect(this, &ParseObject::signalReadyParse, this, &ParseObject::slotParse);
 }
 
 ParseObject::~ParseObject()
@@ -235,23 +228,37 @@ void ParseObject::parseXml(QByteArray data, int feedId,
 void ParseObject::parseTrackedXml(QByteArray data, int feedId, QDateTime dtReply,
                                   QString codecName, QString identity)
 {
+  if (stopping_) return;
   xmlQueue_.enqueue(PendingXml{feedId, data, dtReply, codecName, identity});
 
   if (!parseTimer_->isActive())
     parseTimer_->start();
 }
 
+void ParseObject::finishPending()
+{
+  Q_ASSERT(QThread::currentThread() == thread());
+  stopping_ = true;
+  parseTimer_->stop();
+  // Drain synchronously on the owning thread. Already posted timeouts will
+  // see an empty queue, and late deliveries cannot restart the timer.
+  while (!xmlQueue_.isEmpty()) parseNextXml();
+}
+
+void ParseObject::parseNextXml()
+{
+  const PendingXml item = xmlQueue_.dequeue();
+  slotParse(item.data, item.feedId, item.replyDate, item.codec, item.identity);
+}
+
 /** @brief Process xml-data queue
  *----------------------------------------------------------------------------*/
 void ParseObject::getQueuedXml()
 {
-  if (!mutex_.tryLock())
+  if (stopping_ || !mutex_.tryLock())
     return;
 
-  if (!xmlQueue_.isEmpty()) {
-    const PendingXml item = xmlQueue_.dequeue();
-    emit signalReadyParse(item.data, item.feedId, item.replyDate, item.codec, item.identity);
-  }
+  if (!xmlQueue_.isEmpty()) parseNextXml();
 
   mutex_.unlock();
 
@@ -277,7 +284,6 @@ void ParseObject::slotParse(const QByteArray &xmlData, const int &feedId,
   parseFeedId_ = feedId;
   // Decode and build the XML document before reserving SQLite's writer.
   feedChanged_ = false;
-  lastBuildDate_ = dtReply;
 
   QElapsedTimer parseTimer;
   parseTimer.start();
@@ -294,12 +300,13 @@ void ParseObject::slotParse(const QByteArray &xmlData, const int &feedId,
   const qint64 xmlDomMs = parseTimer.elapsed();
   if (parsed) feedType = doc.documentElement().tagName();
   if (!parsed || (feedType != "feed" && feedType != "rss" && feedType != "rdf:RDF")) {
-    // JP: 閉鎖や移転でウェブページが返されたときは、XMLの誤りより先に知らせる
-    const QString detail = FeedBody::isWebPage(xmlData)
-        ? tr("The server returned a web page instead of a feed. The site may have closed or moved.")
-        : !parsed
-        ? tr("Invalid XML at line %1, column %2: %3").arg(errorLine).arg(errorColumn).arg(errorStr)
-        : tr("The response is not a supported RSS or Atom feed (root element: %1).").arg(feedType);
+    QString detail;
+    if (FeedHtml::isWebPage(convertData))
+      detail = tr("The server returned a web page instead of a feed. The site may have closed or moved.");
+    else if (!parsed)
+      detail = tr("Invalid XML at line %1, column %2: %3").arg(errorLine).arg(errorColumn).arg(errorStr);
+    else
+      detail = tr("The response is not a supported RSS or Atom feed (root element: %1).").arg(feedType);
     emit signalFinishUpdate(feedId, false, 0, "-6 " + detail);
     return;
   }
@@ -321,7 +328,7 @@ void ParseObject::slotParse(const QByteArray &xmlData, const int &feedId,
   int newCount = 0;
   QString error;
   const bool success = DbTransaction::run(db_, "Store feed", [&](QSqlQuery &) {
-    if (storeFeed(doc, feedId, newCount, effects, identity)) return true;
+    if (storeFeed(doc, feedId, newCount, effects, identity, dtReply)) return true;
     error = sqlError_.text();
     return false;
   }, &error);
@@ -339,13 +346,15 @@ void ParseObject::slotParse(const QByteArray &xmlData, const int &feedId,
     return;
   }
   if (insertedCount_ > 0) FeedReadState::articlesInserted(firstInsertedId_);
+  if (effects.language) emit languageUpdated(feedId, identity, *effects.language);
   publishEffects(effects);
   emit signalFinishUpdate(feedId, feedChanged_, newCount, "0");
   qDebug() << "=================== parseXml:finish ===========================";
 }
 
 bool ParseObject::storeFeed(const QDomDocument &doc, int feedId, int &newCount,
-                            UpdateEffects &effects, const QString &identity)
+                            UpdateEffects &effects, const QString &identity,
+                            const QDateTime &lastModified)
 {
   // extract feed id, duplicate news mode and date to avoid from feed table
   parseFeedId_ = feedId;
@@ -353,6 +362,7 @@ bool ParseObject::storeFeed(const QDomDocument &doc, int feedId, int &newCount,
   lastInsertedId_ = 0;
   insertedCount_ = 0;
   QString feedUrl;
+  const auto language = FeedXml::language(doc);
   duplicateNewsMode_ = false;
   addSingleNewsAnyDate_ = false;
   avoidedOldSingleNews_ = false;
@@ -360,7 +370,7 @@ bool ParseObject::storeFeed(const QDomDocument &doc, int feedId, int &newCount,
   QSqlQuery q(db_);
   q.setForwardOnly(true);
   retentionCutoff_ = QDateTime();
-  if (!checkQuery(q.exec(QString("SELECT duplicateNewsMode, xmlUrl, addSingleNewsAnyDateOn, avoidedOldSingleNewsDateOn, avoidedOldSingleNewsDate, updated, created"
+  if (!checkQuery(q.exec(QString("SELECT duplicateNewsMode, xmlUrl, addSingleNewsAnyDateOn, avoidedOldSingleNewsDateOn, avoidedOldSingleNewsDate, updated, created, language"
                  " FROM feeds WHERE id=='%1'").arg(parseFeedId_)), q)) return false;
   if (q.first()) {
     duplicateNewsMode_ = q.value(0).toBool();
@@ -369,6 +379,8 @@ bool ParseObject::storeFeed(const QDomDocument &doc, int feedId, int &newCount,
     if (!identity.isEmpty() &&
         FeedHealth::updateIdentity(feedId, feedUrl, q.value(6).toString()) != identity)
       return true;
+    if (!feedUrl.isEmpty() && q.value(7).toString() != language)
+      effects.language = language;
     addSingleNewsAnyDate_ = q.value(2).toBool();
     avoidedOldSingleNews_ = q.value(3).toBool();
     avoidedOldSingleNewsDate_ = q.value(4).toDate();
@@ -409,13 +421,14 @@ bool ParseObject::storeFeed(const QDomDocument &doc, int feedId, int &newCount,
   q.finish();
 
   if (doc.documentElement().tagName() == "feed")
-    parseAtom(feedUrl, doc);
+    parseAtom(feedUrl, doc, language);
   else
-    parseRss(feedUrl, doc);
+    parseRss(feedUrl, doc, language);
   if (sqlError_.isValid()) return false;
 
   const QString updated = FeedDate::stored(QDateTime::currentDateTimeUtc());
-  const QString lastBuildDate = lastBuildDate_.toString(Qt::ISODate);
+  // Only HTTP Last-Modified can be compared with the next HEAD response.
+  const QString lastBuildDate = lastModified.toString(Qt::ISODate);
   // Parent aggregation reads the leaf in this transaction. Routine polls
   // still defer their timestamp unless this is the initial parse.
   if (!checkQuery(q.prepare("UPDATE feeds SET lastBuildDate=?, "
@@ -449,12 +462,12 @@ bool ParseObject::storeFeed(const QDomDocument &doc, int feedId, int &newCount,
     }
     applyUserFilter(feedId, -1, effects, firstInsertedId_, lastInsertedId_);
     if (sqlError_.isValid()) return false;
-    newCount = recountFeedCounts(feedId, feedUrl, updated, lastBuildDate, effects);
+    newCount = recountFeedCounts(feedId, feedUrl, updated, effects);
   }
   return !sqlError_.isValid();
 }
 
-void ParseObject::parseAtom(const QString &feedUrl, const QDomDocument &doc)
+void ParseObject::parseAtom(const QString &feedUrl, const QDomDocument &doc, const QString &language)
 {
   QDomElement rootElem = doc.documentElement();
   FeedItemStruct feedItem;
@@ -466,7 +479,7 @@ void ParseObject::parseAtom(const QString &feedUrl, const QDomDocument &doc)
   feedItem.title = toPlainText(FeedXml::atomText(rootElem.namedItem("title").toElement()));
   feedItem.description = rootElem.namedItem("subtitle").toElement().text();
   parseAtomAuthor(rootElem, feedItem.author, feedItem.authorUri, feedItem.authorEmail);
-  feedItem.language = rootElem.namedItem("language").toElement().text();
+  feedItem.language = language;
   for (QDomElement link = rootElem.firstChildElement("link"); !link.isNull();
        link = link.nextSiblingElement("link")) {
     const QString rel = link.attribute("rel", "alternate");
@@ -533,7 +546,7 @@ void ParseObject::parseAtom(const QString &feedUrl, const QDomDocument &doc)
   }
 }
 
-void ParseObject::parseRss(const QString &feedUrl, const QDomDocument &doc)
+void ParseObject::parseRss(const QString &feedUrl, const QDomDocument &doc, const QString &language)
 {
   const QDomElement channel = FeedXml::rssChannel(doc);
   FeedItemStruct feedItem;
@@ -556,9 +569,7 @@ void ParseObject::parseRss(const QString &feedUrl, const QDomDocument &doc)
     feedItem.link = base.adjusted(QUrl::RemovePath | QUrl::RemoveQuery | QUrl::RemoveFragment).toString();
 
   feedItem.author = toPlainText(channel.namedItem("author").toElement().text());
-  feedItem.language = channel.namedItem("language").toElement().text();
-  if (feedItem.language.isEmpty())
-    feedItem.language = channel.namedItem("dc:language").toElement().text();
+  feedItem.language = language;
 
   if (!updateFeedMetadata(feedItem, false)) return;
 
@@ -852,8 +863,6 @@ void ParseObject::insertParsedNews(const ParsedNewsItem &newsItem, const QString
   lastInsertedId_ = insertedId;
   ++insertedCount_;
 
-  if (published.isValid() && lastBuildDate_ < published)
-    lastBuildDate_ = published;
   feedChanged_ = true;
 }
 
@@ -908,6 +917,7 @@ QString ParseObject::parseDate(const QString &dateString, const QString &urlStri
  *---------------------------------------------------------------------------*/
 void ParseObject::runUserFilter(int feedId, int filterId)
 {
+  if (stopping_) return;
   auto databaseAccess = Database::backgroundAccess();
   sqlError_ = QSqlError();
   UpdateEffects effects;
@@ -1121,8 +1131,7 @@ void ParseObject::applyUserFilter(int feedId, int filterId, UpdateEffects &effec
  * @param updated - Time feed updated
  *----------------------------------------------------------------------------*/
 int ParseObject::recountFeedCounts(int feedId, const QString &feedUrl,
-                                   const QString &updated, const QString &lastBuildDate,
-                                   UpdateEffects &effects)
+                                   const QString &updated, UpdateEffects &effects)
 {
   QSqlQuery q(db_);
   q.setForwardOnly(true);
@@ -1176,7 +1185,6 @@ int ParseObject::recountFeedCounts(int feedId, const QString &feedUrl,
     counts.newCount = newNewsCount;
     counts.undeleteCount = undeleteCount;
     counts.updated = updated;
-    counts.lastBuildDate = lastBuildDate;
 
     effects.counts.append(counts);
     return 0;
@@ -1193,7 +1201,6 @@ int ParseObject::recountFeedCounts(int feedId, const QString &feedUrl,
   counts.newCount = newNewsCount;
   counts.undeleteCount = undeleteCount;
   counts.updated = updated;
-  counts.lastBuildDate = lastBuildDate;
   counts.htmlUrl = htmlUrl;
   counts.xmlUrl = feedUrl;
   counts.title = title;

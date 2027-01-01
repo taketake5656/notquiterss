@@ -391,24 +391,24 @@
         <translation>保持する最新のバックアップ数:</translation>
     </message>
     <message>
-        <source>Keep only starred or labelled articles in backups</source>
+        <source>Keep only starred or labeled articles in backups</source>
         <translation>スター付きまたはラベル付きのニュースだけをバックアップに残す</translation>
     </message>
     <message>
-        <source>Backups will exclude other articles</source>
-        <translation>他のニュースはバックアップに含まれません</translation>
-    </message>
-    <message>
-        <source>These backups will contain your subscriptions and settings, but only starred or labelled articles. All other articles—including unread articles—will be excluded.
+        <source>These backups will contain your subscriptions and settings, but only starred or labeled articles. All other articles—including unread articles—will be excluded.
 
 Restoring such a backup cannot recover excluded articles, and feeds may no longer provide them.
 
 Your current database will not be changed. Pre-upgrade safety backups always remain complete.</source>
         <translation>このバックアップには購読情報と設定が含まれますが、ニュースはスター付きまたはラベル付きのものだけです。未読も含め、他のニュースはすべて除外されます。
 
-除外されたニュースは、このバックアップを復元しても元に戻りません。フィードから再び配信されるとも限りません。
+このバックアップを復元しても、除外されたニュースは戻りません。フィードが同じニュースを再び配信するとも限りません。
 
 現在のデータベースは変更されません。アップグレード前の安全用バックアップは、常に完全な内容で作成されます。</translation>
+    </message>
+    <message>
+        <source>Backups will exclude other articles</source>
+        <translation>他のニュースはバックアップに含まれません</translation>
     </message>
     <message>
         <source>Each backup set includes the database and application settings. Pre-upgrade safety backups are always enabled and always complete. Schedules run while the application is running, with a catch-up check at startup. Back Up Now uses the article selection above; other changes take effect when you accept Settings.</source>
@@ -928,10 +928,6 @@ Expired cookies skipped: %1.</source>
         <translation>%1 (コピー: %2、完了: %3、終了: %4)</translation>
     </message>
     <message>
-        <source>Database schema version %1 is newer than the supported version %2. Please use a newer version of NotQuiteRSS.</source>
-        <translation>データベースの構造の版数 %1 は、対応している版数 %2 より新しいものです。新しいバージョンの NotQuiteRSS を使ってください。</translation>
-    </message>
-    <message>
         <source>Could not start the database transaction.</source>
         <translation>データベースのトランザクションを開始できませんでした。</translation>
     </message>
@@ -954,6 +950,10 @@ Expired cookies skipped: %1.</source>
     <message>
         <source>The database is busy. Please try again shortly.</source>
         <translation>データベースが使用中です。しばらくしてからもう一度お試しください。</translation>
+    </message>
+    <message>
+        <source>Database schema version %1 is newer than the supported version %2. Please use a newer version of %3.</source>
+        <translation>データベースの構造の版数 %1 は、対応している版数 %2 より新しいものです。新しいバージョンの %3 を使ってください。</translation>
     </message>
 </context>
 <context>
@@ -991,6 +991,10 @@ Expired cookies skipped: %1.</source>
     <message>
         <source>Cannot write the current application settings.</source>
         <translation>現在のアプリケーションの設定を書き込めません。</translation>
+    </message>
+    <message>
+        <source>Cannot back up the settings because the copied INI file could not be parsed.</source>
+        <translation>コピーした INI ファイルを読み取れないため、設定をバックアップできません。</translation>
     </message>
     <message>
         <source>Cannot publish the completed backup.</source>
@@ -1397,10 +1401,6 @@ Expired cookies skipped: %1.</source>
         <translation>無効</translation>
     </message>
     <message>
-        <source>Right-to-left layout</source>
-        <translation>右から左へ書くレイアウト</translation>
-    </message>
-    <message>
         <source>Choose an action...</source>
         <translation>操作を選択...</translation>
     </message>
@@ -1421,12 +1421,12 @@ Expired cookies skipped: %1.</source>
         <translation>記事の画像の先読み</translation>
     </message>
     <message>
-        <source>Text direction</source>
-        <translation>文字の方向</translation>
-    </message>
-    <message>
         <source>Columns and sorting</source>
         <translation>列と並び替え</translation>
+    </message>
+    <message>
+        <source>Text properties</source>
+        <translation>文字の設定</translation>
     </message>
     <message>
         <source>Update favicons</source>
@@ -1509,12 +1509,16 @@ Expired cookies skipped: %1.</source>
         <translation>重複したニュースを自動的に削除する</translation>
     </message>
     <message>
+        <source>Publication date</source>
+        <translation>配信日</translation>
+    </message>
+    <message>
         <source>Add articles regardless of publication date</source>
         <translation>配信日に関係なくニュースを追加する</translation>
     </message>
     <message>
-        <source>Do not add articles published before this date to the database:</source>
-        <translation>次の日付より前に配信されたニュースをデータベースに追加しない:</translation>
+        <source>Ignore articles published before</source>
+        <translation>次の日付より前に配信されたニュースを無視する:</translation>
     </message>
     <message>
         <source>Folder name:</source>
@@ -1625,6 +1629,14 @@ Expired cookies skipped: %1.</source>
         <translation>全体の設定を使う (%1)</translation>
     </message>
     <message>
+        <source>ignore articles before %1</source>
+        <translation>%1 より前のニュースを無視する</translation>
+    </message>
+    <message>
+        <source>no date restriction</source>
+        <translation>日付の制限なし</translation>
+    </message>
+    <message>
         <source>Good</source>
         <translation>正常</translation>
     </message>
@@ -1699,6 +1711,26 @@ Expired cookies skipped: %1.</source>
     <message>
         <source>Always</source>
         <translation>常に行う</translation>
+    </message>
+    <message>
+        <source>Leave unchanged</source>
+        <translation>変更しない</translation>
+    </message>
+    <message>
+        <source>Left-to-right</source>
+        <translation>左から右</translation>
+    </message>
+    <message>
+        <source>Right-to-left</source>
+        <translation>右から左</translation>
+    </message>
+    <message>
+        <source>Text direction:</source>
+        <translation>文字の方向:</translation>
+    </message>
+    <message>
+        <source>Content language:</source>
+        <translation>内容の言語:</translation>
     </message>
     <message>
         <source>Preload up to</source>
@@ -2083,6 +2115,18 @@ All %2 feeds in this folder are disabled.</source>
         <translation>再生</translation>
     </message>
     <message>
+        <source>Notification text color</source>
+        <translation>通知の文字色</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>自動</translation>
+    </message>
+    <message>
+        <source>Choose Color...</source>
+        <translation>色の選択...</translation>
+    </message>
+    <message>
         <source>Add Action</source>
         <translation>アクションを追加</translation>
     </message>
@@ -2269,7 +2313,178 @@ Deleting this label will remove its &apos;Add Label&apos; action from those filt
     </message>
 </context>
 <context>
+    <name>LanguageFonts::FeedBox</name>
+    <message>
+        <source>Content language</source>
+        <translation>内容の言語</translation>
+    </message>
+    <message>
+        <source>Leave unchanged</source>
+        <translation>変更しない</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>自動</translation>
+    </message>
+    <message>
+        <source>Automatic (unknown)</source>
+        <translation>自動 (不明)</translation>
+    </message>
+    <message>
+        <source>Automatic (%1)</source>
+        <translation>自動 (%1)</translation>
+    </message>
+    <message>
+        <source>Use default fonts</source>
+        <translation>既定のフォントを使う</translation>
+    </message>
+    <message>
+        <source>Other language…</source>
+        <translation>その他の言語…</translation>
+    </message>
+</context>
+<context>
+    <name>LanguageFonts::Picker</name>
+    <message>
+        <source>Search for a language</source>
+        <translation>言語を検索</translation>
+    </message>
+    <message>
+        <source>Show regional variants</source>
+        <translation>地域ごとの種類も表示する</translation>
+    </message>
+</context>
+<context>
+    <name>LanguageFontsPage</name>
+    <message>
+        <source>Choose fonts by feed language. Default follows the Fonts tab. You can set the language in Feed Properties → Display.</source>
+        <translation>フィードの言語ごとにフォントを選びます。「既定」では「フォント」タブの設定を使います。言語は「フィードのプロパティ」→「表示」で指定できます。</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>言語</translation>
+    </message>
+    <message>
+        <source>Article list</source>
+        <translation>ニュース一覧</translation>
+    </message>
+    <message>
+        <source>Article title</source>
+        <translation>記事のタイトル</translation>
+    </message>
+    <message>
+        <source>Article text</source>
+        <translation>記事の本文</translation>
+    </message>
+    <message>
+        <source>Add…</source>
+        <translation>追加…</translation>
+    </message>
+    <message>
+        <source>Edit…</source>
+        <translation>編集…</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>削除</translation>
+    </message>
+    <message>
+        <source>Suggest fonts…</source>
+        <translation>フォントの候補…</translation>
+    </message>
+    <message>
+        <source>Change…</source>
+        <translation>変更…</translation>
+    </message>
+    <message>
+        <source>Reset to default</source>
+        <translation>既定に戻す</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>既定</translation>
+    </message>
+    <message>
+        <source>%1 (unavailable)</source>
+        <translation>%1 (使用できません)</translation>
+    </message>
+    <message>
+        <source>Add language fonts</source>
+        <translation>言語別のフォントの追加</translation>
+    </message>
+    <message>
+        <source>Edit language fonts</source>
+        <translation>言語別のフォントの編集</translation>
+    </message>
+    <message>
+        <source>Language:</source>
+        <translation>言語:</translation>
+    </message>
+    <message>
+        <source>Enter your text</source>
+        <translation>文字を入力</translation>
+    </message>
+    <message>
+        <source>Font preview text</source>
+        <translation>フォントの見本の文字</translation>
+    </message>
+    <message>
+        <source>This language already has a rule. Edit it in the table.</source>
+        <translation>この言語の設定はすでにあります。表から編集してください。</translation>
+    </message>
+    <message>
+        <source>Choose at least one font.</source>
+        <translation>フォントを 1 つ以上選んでください。</translation>
+    </message>
+    <message>
+        <source>Click OK to remove this language rule.</source>
+        <translation>「OK」を押すと、この言語の設定を削除します。</translation>
+    </message>
+    <message>
+        <source>Default (%1)</source>
+        <translation>既定 (%1)</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>リセット</translation>
+    </message>
+    <message>
+        <source>Apply article list font to all</source>
+        <translation>ニュース一覧のフォントをすべてに適用</translation>
+    </message>
+    <message>
+        <source>Cannot copy the default font. Choose an article list font first.</source>
+        <translation>既定のフォントはコピーできません。先にニュース一覧のフォントを選んでください。</translation>
+    </message>
+    <message>
+        <source>Suggested fonts</source>
+        <translation>フォントの候補</translation>
+    </message>
+    <message>
+        <source>Add installed fonts for all three article fields using the sizes from the Fonts tab. Existing rules are kept.</source>
+        <translation>インストール済みのフォントを、「フォント」タブのサイズで、ニュース一覧、記事のタイトル、記事の本文の 3 か所に追加します。すでにある設定は変わりません。</translation>
+    </message>
+    <message>
+        <source>Font</source>
+        <translation>フォント</translation>
+    </message>
+    <message>
+        <source>No additional suggested fonts are installed.</source>
+        <translation>追加できる候補のフォントは、インストールされていません。</translation>
+    </message>
+</context>
+<context>
     <name>MainApplication</name>
+    <message>
+        <source>Cannot secure the compatibility lock for older versions:
+%1</source>
+        <translation>以前のバージョンとの同時起動を防ぐロックを確保できません:
+%1</translation>
+    </message>
+    <message>
+        <source>An older version is still running. Quit it completely, including from the system tray, and try again.</source>
+        <translation>以前のバージョンがまだ動作しています。システムトレイのものも含めて完全に終了してから、もう一度お試しください。</translation>
+    </message>
     <message>
         <source>Pre-release version warning</source>
         <translation>プレリリース版の警告</translation>
@@ -2434,8 +2649,8 @@ If you saved it outside the normal database location, restore this copy to %2 be
         <translation>%1 件のフィードに設定を適用しますか?</translation>
     </message>
     <message>
-        <source>Apply %1 to %2 selected feeds? Only this setting will be replaced. Other feed settings and folder settings will remain unchanged.</source>
-        <translation>選択した %2 件のフィードに「%1」を適用しますか? 置き換えられるのはこの設定だけです。フィードのその他の設定とフォルダの設定は変わりません。</translation>
+        <source>Apply %1 to %2 selected feeds? Only the chosen settings will change. Folder settings will remain unchanged.</source>
+        <translation>選択した %2 件のフィードに「%1」を適用しますか? 変更されるのは、選んだ設定だけです。フォルダの設定は変わりません。</translation>
     </message>
     <message>
         <source>Apply</source>
@@ -3835,6 +4050,10 @@ Backup of the current data:
         <translation>既読/未読にする</translation>
     </message>
     <message>
+        <source>Open in External Browser</source>
+        <translation>外部ブラウザで開く</translation>
+    </message>
+    <message>
         <source>Delete News</source>
         <translation>ニュースを削除</translation>
     </message>
@@ -4304,6 +4523,34 @@ Do you want to replace it?</source>
         <translation>何もしない</translation>
     </message>
     <message>
+        <source>Double-click action:</source>
+        <translation>ダブルクリックの操作:</translation>
+    </message>
+    <message>
+        <source>Applies to feeds. Double-clicking a folder expands or collapses it.</source>
+        <translation>フィードに適用します。フォルダをダブルクリックすると、展開または折りたたみます。</translation>
+    </message>
+    <message>
+        <source>Update feed</source>
+        <translation>フィードを更新する</translation>
+    </message>
+    <message>
+        <source>Open in new tab</source>
+        <translation>新しいタブで開く</translation>
+    </message>
+    <message>
+        <source>Open homepage in browser</source>
+        <translation>ホームページをブラウザで開く</translation>
+    </message>
+    <message>
+        <source>Mark all articles as read</source>
+        <translation>全ニュースを既読にする</translation>
+    </message>
+    <message>
+        <source>Show feed properties</source>
+        <translation>フィードのプロパティを表示する</translation>
+    </message>
+    <message>
         <source>Automatically mark identical news as read</source>
         <translation>同一のニュースは自動的に既読にする</translation>
     </message>
@@ -4328,16 +4575,44 @@ Do you want to replace it?</source>
         <translation>日付の表示形式:</translation>
     </message>
     <message>
-        <source>time:</source>
-        <translation>時刻:</translation>
+        <source>Time display format:</source>
+        <translation>時刻の表示形式:</translation>
     </message>
     <message>
-        <source>Dec</source>
-        <translation>12月</translation>
+        <source>System default</source>
+        <translation>システムの設定に従う</translation>
     </message>
     <message>
-        <source>December</source>
-        <translation>12月</translation>
+        <source>Formatting help…</source>
+        <translation>書式の説明…</translation>
+    </message>
+    <message>
+        <source>Choose a preset or type a format. Clear the field to use your system settings.
+
+d, dd: day (3, 03)
+ddd, dddd: weekday (Fri, Friday)
+M, MM: month (7, 07)
+MMM, MMMM: month name (Jul, July)
+yy, yyyy: year (26, 2026)
+
+H, HH: 24-hour clock (9, 09)
+h, hh: use with AP for a 12-hour clock
+mm: minutes   ss: seconds   AP: AM or PM
+
+Use single quotes around literal text. Names follow your system locale.</source>
+        <translation>一覧から選ぶか、書式を入力してください。空欄にすると、システムの設定に従います。
+
+d、dd: 日 (3、03)
+ddd、dddd: 曜日 (金、金曜日)
+M、MM: 月 (7、07)
+MMM、MMMM: 月の名前 (7月)
+yy、yyyy: 年 (26、2026)
+
+H、HH: 24 時間表記 (9、09)
+h、hh: AP と組み合わせると 12 時間表記
+mm: 分   ss: 秒   AP: 午前または午後
+
+文字をそのまま表示するには、&apos; で囲みます。曜日や月の名前は、システムの言語に従います。</translation>
     </message>
     <message>
         <source>Default article filter:</source>
@@ -4538,20 +4813,18 @@ they do not reappear on later updates.</source>
         <translation>終了時にデータベースを最適化する (終了に時間がかかります)</translation>
     </message>
     <message>
-        <source>Shrinks the database file on disk after cleanup by clearing out empty
-space left behind by deleted articles (runs SQLite VACUUM).
+        <source>After cleanup, SQLite VACUUM can shrink the database file by
+reclaiming space left by deleted articles. The application skips
+this step if it detects no changes since startup.
 
-Without this, the empty space is simply reused for new articles.
-Enabling it rewrites the entire database file on every exit, making
-shutdown slower and writing more to your SSD, so leave it off unless you
-just cleared a huge backlog and want a smaller file on disk.</source>
-        <translation>クリーンアップの後、削除したニュースが残した空き領域を取り除き、
-データベースファイルを小さくします (SQLite の VACUUM を実行します)。
+VACUUM rewrites the entire database and can slow down shutdown.
+Leave this off to let SQLite reuse the space for new articles.</source>
+        <translation>クリーンアップの後、SQLite の VACUUM で、削除したニュースが残した
+空き領域を取り除き、データベースファイルを小さくします。
+起動してから変更がなければ、この処理は省きます。
 
-無効の場合、空き領域は新しいニュースに再利用されます。
-有効にすると、終了のたびにデータベースファイル全体を書き直すため、
-終了に時間がかかり、SSD への書き込みも増えます。大量のニュースを
-削除した直後にファイルを小さくしたい場合を除き、無効のままにしてください。</translation>
+VACUUM はデータベース全体を書き直すため、終了に時間がかかることが
+あります。無効にすると、空き領域は新しいニュースに再利用されます。</translation>
     </message>
     <message>
         <source>Preview</source>
@@ -4596,12 +4869,24 @@ just cleared a huge backlog and want a smaller file on disk.</source>
         <translation>モダン</translation>
     </message>
     <message>
-        <source>Automatic uses classic icons at small sizes and modern icons at larger sizes. Restart NotQuiteRSS to apply a change of icon style.</source>
-        <translation>「自動」では、小さいサイズにクラシック、大きいサイズにモダンのアイコンを使います。アイコンのスタイルの変更を適用するには、NotQuiteRSS を再起動してください。</translation>
+        <source>Automatic uses classic icons at small sizes and modern icons at larger sizes. Restart %1 to apply a change of icon style.</source>
+        <translation>「自動」では、小さいサイズにクラシック、大きいサイズにモダンのアイコンを使います。アイコンのスタイルの変更を適用するには、%1 を再起動してください。</translation>
     </message>
     <message>
         <source>Show default RSS icon instead of each feed&apos;s icon</source>
         <translation>各フィードのアイコンの代わりに標準の RSS アイコンを表示する</translation>
+    </message>
+    <message>
+        <source>Sharpen enlarged website icons</source>
+        <translation>拡大したサイトのアイコンを鮮明にする</translation>
+    </message>
+    <message>
+        <source>Use legacy font rendering (GDI) — requires restart</source>
+        <translation>従来の方式 (GDI) で文字を描く (再起動が必要)</translation>
+    </message>
+    <message>
+        <source>May make small text easier to read on some displays.</source>
+        <translation>画面によっては、小さい文字が読みやすくなります。</translation>
     </message>
     <message>
         <source>Type</source>
@@ -4634,6 +4919,10 @@ just cleared a huge backlog and want a smaller file on disk.</source>
     <message>
         <source>Application font</source>
         <translation>画面全体のフォント</translation>
+    </message>
+    <message>
+        <source>The default font for menus, dialogs, buttons, toolbars and other interface elements.</source>
+        <translation>メニュー、ダイアログ、ボタン、ツールバーなど、画面の各部分に使う既定のフォントです。</translation>
     </message>
     <message>
         <source>Fonts</source>
@@ -4780,12 +5069,24 @@ just cleared a huge backlog and want a smaller file on disk.</source>
         <translation>配色</translation>
     </message>
     <message>
+        <source>Fonts by language</source>
+        <translation>言語別のフォント</translation>
+    </message>
+    <message>
         <source>%1 (preview shown at %2 pt)</source>
         <translation>%1 (プレビューは %2 pt で表示)</translation>
     </message>
     <message>
         <source>None</source>
         <translation>なし</translation>
+    </message>
+    <message>
+        <source>Apply the selected font to all other font settings?</source>
+        <translation>選んだフォントを、ほかのフォントの設定すべてに適用しますか?</translation>
+    </message>
+    <message>
+        <source>This will replace the fonts for the feed list, article list, article titles, article text and notifications. Article titles and text will be 2 points larger.</source>
+        <translation>フィード一覧、ニュース一覧、記事のタイトル、記事の本文、通知のフォントを置き換えます。記事のタイトルと本文は 2 ポイント大きくなります。</translation>
     </message>
     <message>
         <source>Reset all font settings to their default values?</source>
@@ -4884,8 +5185,8 @@ just cleared a huge backlog and want a smaller file on disk.</source>
         <translation>連絡先</translation>
     </message>
     <message>
-        <source>Translation website</source>
-        <translation>翻訳サイト</translation>
+        <source>Help translate %1</source>
+        <translation>%1 の翻訳に協力する</translation>
     </message>
     <message>
         <source>Choose language:</source>
@@ -4978,6 +5279,10 @@ The default minimum of TLS 1.2 already allows TLS 1.3 and newer versions when av
     <message>
         <source>Continue</source>
         <translation>続行</translation>
+    </message>
+    <message>
+        <source>Manual proxy configuration</source>
+        <translation>手動でプロキシ設定</translation>
     </message>
     <message>
         <source>Enter a proxy port from 1 to 65535.</source>
@@ -5624,12 +5929,12 @@ You can try completing verification in your browser, then exporting cookies in N
         <translation>TLS 証明書のエラー: %1</translation>
     </message>
     <message>
-        <source>The server rejected TLS 1.3. To allow TLS 1.2, change the minimum TLS version in Options → Network and restart NotQuiteRSS.</source>
-        <translation>サーバが TLS 1.3 を拒否しました。TLS 1.2 を許可するには、「オプション」→「ネットワーク」で TLS の最低バージョンを変更し、NotQuiteRSS を再起動してください。</translation>
+        <source>The server rejected TLS 1.3. To allow TLS 1.2, change the minimum TLS version in Options → Network and restart %1.</source>
+        <translation>サーバが TLS 1.3 を拒否しました。TLS 1.2 を許可するには、「オプション」→「ネットワーク」で TLS の最低バージョンを変更し、%1 を再起動してください。</translation>
     </message>
     <message>
-        <source>The server rejected the offered TLS versions. NotQuiteRSS requires TLS 1.2 or newer.</source>
-        <translation>サーバが、提示した TLS のバージョンを拒否しました。NotQuiteRSS には TLS 1.2 以降が必要です。</translation>
+        <source>The server rejected the offered TLS versions. %1 requires TLS 1.2 or newer.</source>
+        <translation>サーバが、提示した TLS のバージョンを拒否しました。%1 には TLS 1.2 以降が必要です。</translation>
     </message>
     <message>
         <source>Unsupported or unsafe redirect URL.</source>

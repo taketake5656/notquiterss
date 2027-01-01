@@ -37,7 +37,7 @@
 #include "widgets/toolbutton.h"
 #include "preferences/settings.h"
 #include "jp/webview/browserfeeds.h"
-#include "jp/wizardbackbutton.h" // JP:
+#include "widgets/wizardbackbutton.h"
 
 #include <QDebug>
 #include <QTimer>
@@ -54,7 +54,7 @@ AddFeedWizard::AddFeedWizard(QWidget *parent, int curFolderId)
   setWindowFlags (windowFlags() & ~Qt::WindowContextHelpButtonHint);
   setWindowTitle(tr("Add Feed"));
   setWizardStyle(QWizard::ModernStyle);
-  WizardBackButton::hide(this); // JP:
+  WizardBackButton::hide(this);
   setOptions(QWizard::HaveFinishButtonOnEarlyPages |
              QWizard::NoBackButtonOnStartPage);
 
@@ -202,11 +202,7 @@ QWizardPage *AddFeedWizard::createUrlFeedPage()
   page->setLayout(layout);
 
   connect(urlFeedEdit_, &QLineEdit::textChanged, this, &AddFeedWizard::urlFeedEditChanged);
-#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
-  connect(titleFeedAsName_, &QCheckBox::checkStateChanged, this, &AddFeedWizard::titleFeedAsNameStateChanged);
-#else
-  connect(titleFeedAsName_, &QCheckBox::stateChanged, this, &AddFeedWizard::titleFeedAsNameStateChanged);
-#endif
+  connect(titleFeedAsName_, &QAbstractButton::toggled, this, &AddFeedWizard::titleFeedAsNameToggled);
 
   return page;
 }
@@ -290,13 +286,10 @@ void AddFeedWizard::urlFeedEditChanged(const QString& text)
   button(QWizard::FinishButton)->setEnabled(buttonEnable);
 }
 
-void AddFeedWizard::titleFeedAsNameStateChanged(int state)
+void AddFeedWizard::titleFeedAsNameToggled(bool checked)
 {
-  bool buttonEnable = false;
-  if ((state == Qt::Checked) && NetworkPolicy::isRequestUrl(FeedUrl::normalize(urlFeedEdit_->text()))) {
-    buttonEnable = true;
-  }
-  button(QWizard::FinishButton)->setEnabled(buttonEnable);
+  button(QWizard::FinishButton)->setEnabled(
+        checked && NetworkPolicy::isRequestUrl(FeedUrl::normalize(urlFeedEdit_->text())));
 }
 
 void AddFeedWizard::nameFeedEditChanged(const QString& text)
@@ -446,9 +439,10 @@ void AddFeedWizard::failed(const QString &message)
   urlFeedEditChanged(urlFeedEdit_->text());
   textWarning->setText(message);
   warningWidget_->setVisible(true);
-  // JP: 長いエラーが途中で切れないよう、レイアウトの確定後に不足分だけ高さを広げる
+  // Measure the whole page once the wrapped warning has its final width.
   QTimer::singleShot(0, this, [this] {
     const QWidget *urlPage = page(0);
+    if (currentPage() != urlPage || !warningWidget_->isVisible()) return;
     const int missing = urlPage->layout()->totalHeightForWidth(urlPage->width()) - urlPage->height();
     if (missing > 0) resize(width(), height() + missing);
   });

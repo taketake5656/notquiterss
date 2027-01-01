@@ -8,6 +8,7 @@
 #include "network/credentialscope.h"
 #include "backup/databasebackup.h"
 #include "feeds/update/faviconobject.h"
+#include "feeds/update/feeddate.h"
 #include "feeds/feedbulksettings.h"
 #include "feeds/feedpropertiesdialog.h"
 #include "app/mainapplication.h"
@@ -15,7 +16,6 @@
 #include "jp/fulltext/fulltext.h" // JP:
 #include "jp/fulltext/fulltextstore.h" // JP:
 #include <QImage>
-#include <QTimeZone>
 #include <QUuid>
 #include <utility>
 
@@ -43,7 +43,8 @@ QString faviconDisplayUrl(const QString &htmlUrl, const QString &xmlUrl)
 void MainWindow::applyBulkFeedSettings(FeedPropertiesDialog *dialog)
 {
   const auto changes = dialog->bulkChanges();
-  if (changes.values().isEmpty() && !changes.fullText) return; // JP:
+  const auto values = changes.values();
+  if (values.isEmpty() && !changes.languageOverride && !changes.fullText) return; // JP: fullText
 
   const QList<int> ids = dialog->bulkFeedIds();
   QString error;
@@ -52,7 +53,7 @@ void MainWindow::applyBulkFeedSettings(FeedPropertiesDialog *dialog)
   if (!bulkFeedSettingsConfirmed_) {
     QMessageBox confirmation(QMessageBox::Warning,
         tr("Apply settings to %1 feeds?").arg(ids.size()),
-        tr("Apply %1 to %2 selected feeds? Only this setting will be replaced. Other feed settings and folder settings will remain unchanged.").arg(dialog->bulkActionName()).arg(ids.size()),
+        tr("Apply %1 to %2 selected feeds? Only the chosen settings will change. Folder settings will remain unchanged.").arg(dialog->bulkActionName()).arg(ids.size()),
         QMessageBox::Cancel, dialog);
     confirmation.setTextFormat(Qt::PlainText);
     auto *apply = confirmation.addButton(tr("Apply"), QMessageBox::AcceptRole);
@@ -74,12 +75,12 @@ void MainWindow::applyBulkFeedSettings(FeedPropertiesDialog *dialog)
   }
 
   if (changes.fullText) FullText::refreshAll(this); // JP:
-  const auto values = changes.values();
   for (int id : ids) {
     const QPersistentModelIndex index = feedsModel_->indexById(id);
     for (auto it = values.cbegin(); it != values.cend(); ++it)
       feedsModel_->setData(feedsModel_->indexSibling(index, it.key()), it.value());
   }
+  if (changes.languageOverride) feedsModel_->setLanguageOverrides(ids, *changes.languageOverride);
   refreshFeedSettings(ids, changes.columns.has_value(),
                       changes.images.has_value() || changes.preloadImages.has_value(),
                       changes.rightToLeft.has_value());
@@ -252,6 +253,7 @@ void MainWindow::showBulkFeedSettings()
   properties.display.useGlobalPreload = true;
   properties.display.globalPreloadDescription = imagePreloadDescription();
   properties.display.preloadPages = preloadNewspaperPages_;
+  properties.display.configuredLanguages = feedsModel_->languageRules().keys();
 
   captureArticleLayout();
   for (const QString &column : articleLayout_.columns.split(",", Qt::SkipEmptyParts))
@@ -346,10 +348,10 @@ void MainWindow::showBulkFeedSettings()
                             true);
     dialog.updateFaviconStatusText(tr(" Connecting... 30"), false);
     session.requestToken = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    QMetaObject::invokeMethod(faviconWorker, "requestUrlWithKey", Qt::QueuedConnection,
-                              Q_ARG(QString, target.htmlUrl),
-                              Q_ARG(QString, target.xmlUrl),
-                              Q_ARG(QString, session.requestToken));
+    QMetaObject::invokeMethod(faviconWorker,
+        [faviconWorker, url = target.htmlUrl, feedUrl = target.xmlUrl, token = session.requestToken] {
+          faviconWorker->requestUrlWithKey(url, feedUrl, token);
+        }, Qt::QueuedConnection);
   };
 
   using FaviconLogResult = FeedPropertiesDialog::FaviconLogResult;
@@ -449,11 +451,10 @@ void MainWindow::showBulkFeedSettings()
       dialog.appendFaviconLog(tr(" Favicon unchanged."), false);
       dialog.uncheckBulkTarget(target.id);
     } else {
-      if (saveWorker && QMetaObject::invokeMethod(saveWorker, "slotIconSaveById",
-                                                Qt::QueuedConnection,
-                                                Q_ARG(int, target.id),
-                                                Q_ARG(QByteArray, faviconData),
-                                                Q_ARG(QString, token))) {
+      if (saveWorker && QMetaObject::invokeMethod(saveWorker,
+          [saveWorker, id = target.id, faviconData, token] {
+            saveWorker->slotIconSaveById(id, faviconData, token);
+          }, Qt::QueuedConnection)) {
         session.saving = true;
         dialog.appendFaviconLog(tr(" Saving new icon..."), false);
         return;
@@ -546,7 +547,9 @@ void MainWindow::showFeedPropertiesDlg()
   properties.display.useGlobalPreload = (preloadVal < 0);
   properties.display.globalPreloadDescription = imagePreloadDescription();
   properties.display.preloadPages = preloadVal < 0 ? preloadNewspaperPages_ : qBound(0, preloadVal, 10);
-  properties.display.displayNews = feedsModel_->dataField(index, "displayNews").toInt();
+  properties.display.configuredLanguages = feedsModel_->languageRules().keys();
+  properties.display.detectedLanguage = feedsModel_->dataField(index, "language").toString();
+  properties.display.languageOverride = feedsModel_->languageOverride(feedId);
   properties.display.layoutDirection =
       feedsModel_->dataField(index, "layoutDirection").toInt();
 
@@ -557,6 +560,7 @@ void MainWindow::showFeedPropertiesDlg()
       feedsModel_->dataField(index, "updateIntervalEnable").isNull() ||
       feedsModel_->dataField(index, "updateIntervalEnable").toInt() == -1;
   properties.general.globalUpdateDescription = updateScheduleDescription();
+  if (avoidOldNews_) properties.general.globalPublicationCutoff = avoidedOldNewsDate_;
   if (properties.general.useGlobalUpdate) {
     properties.general.updateEnable = updateFeedsEnable_;
     properties.general.updateInterval = updateFeedsInterval_;
@@ -624,18 +628,8 @@ void MainWindow::showFeedPropertiesDlg()
 
   properties.status.feedStatus = feedsModel_->dataField(index, "status").toString();
 
-  QDateTime dtLocalTime = QDateTime::currentDateTime();
-#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
-  QDateTime dtUTC(dtLocalTime.date(), dtLocalTime.time(), QTimeZone(QTimeZone::UTC));
-#else
-  QDateTime dtUTC(dtLocalTime.date(), dtLocalTime.time(), Qt::UTC);
-#endif
-  int nTimeShift = dtLocalTime.secsTo(dtUTC);
-
-  QDateTime dt = QDateTime::fromString(
-        feedsModel_->dataField(index, "created").toString(),
-        Qt::ISODate);
-  properties.status.createdTime = dt.addSecs(nTimeShift);
+  properties.status.createdTime = FeedDate::storedDate(
+        feedsModel_->dataField(index, "created").toString()).toLocalTime();
 
   properties.status.undeleteCount = feedsModel_->dataField(index, "undeleteCount").toInt();
   properties.status.newCount      = feedsModel_->dataField(index, "newCount").toInt();
@@ -762,9 +756,12 @@ void MainWindow::showFeedPropertiesDlg()
   const int updateMode = properties.general.useGlobalUpdate ? -1 :
                          (properties.general.updateEnable ? 1 : 0);
   QString error;
+  const bool languageChanged = properties.display.languageOverride != properties_tmp.display.languageOverride;
   const bool saved = DbTransaction::run(db_, "Save feed properties", [&](QSqlQuery &q) {
+    if (languageChanged && !FeedBulkSettings::saveLanguageOverride(q, feedId, properties.display.languageOverride))
+      return false;
     if (!q.prepare("UPDATE feeds SET text = ?, xmlUrl = ?, displayOnStartup = ?, "
-              "displayEmbeddedImages = ?, preloadImages = ?, displayNews = ?, layoutDirection = ?, "
+              "displayEmbeddedImages = ?, preloadImages = ?, layoutDirection = ?, "
               "label = ?, duplicateNewsMode = ?, addSingleNewsAnyDateOn = ?, avoidedOldSingleNewsDateOn = ?, avoidedOldSingleNewsDate = ?,"
               " authentication = ?, disableUpdate = ? WHERE id == ?")) return false;
     q.addBindValue(properties.general.text);
@@ -772,7 +769,6 @@ void MainWindow::showFeedPropertiesDlg()
     q.addBindValue(properties.general.displayOnStartup);
     q.addBindValue(properties.display.displayEmbeddedImages);
     q.addBindValue(preloadMode);
-    q.addBindValue(properties.display.displayNews);
     q.addBindValue(properties.display.layoutDirection);
     if (properties.general.starred)
       q.addBindValue("starred");
@@ -844,7 +840,6 @@ void MainWindow::showFeedPropertiesDlg()
   QPersistentModelIndex indexStartup = feedsModel_->indexSibling(index, "displayOnStartup");
   QModelIndex indexImages  = feedsModel_->indexSibling(index, "displayEmbeddedImages");
   QModelIndex indexPreload = feedsModel_->indexSibling(index, "preloadImages");
-  QModelIndex indexNews    = feedsModel_->indexSibling(index, "displayNews");
   QModelIndex indexRTL     = feedsModel_->indexSibling(index, "layoutDirection");
   QModelIndex indexLabel   = feedsModel_->indexSibling(index, "label");
   QModelIndex indexDuplicate = feedsModel_->indexSibling(index, "duplicateNewsMode");
@@ -858,7 +853,6 @@ void MainWindow::showFeedPropertiesDlg()
   feedsModel_->setData(indexStartup, properties.general.displayOnStartup);
   feedsModel_->setData(indexImages, properties.display.displayEmbeddedImages);
   feedsModel_->setData(indexPreload, preloadMode);
-  feedsModel_->setData(indexNews, properties.display.displayNews);
   feedsModel_->setData(indexRTL, properties.display.layoutDirection);
   feedsModel_->setData(indexLabel, properties.general.starred ? "starred" : "");
   feedsModel_->setData(indexDuplicate, properties.general.duplicateNewsMode ? 1 : 0);
@@ -888,6 +882,7 @@ void MainWindow::showFeedPropertiesDlg()
     }
   }
 
+  if (languageChanged) feedsModel_->setLanguageOverrides({feedId}, properties.display.languageOverride);
   const bool preloadChanged =
       properties.display.useGlobalPreload != properties_tmp.display.useGlobalPreload ||
       (!properties.display.useGlobalPreload &&

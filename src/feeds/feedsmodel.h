@@ -19,7 +19,9 @@
 #ifndef FEEDSMODEL_H
 #define FEEDSMODEL_H
 
+#include "preferences/languagefonts.h"
 #include <QHash>
+#include <QSet>
 #include <QIcon>
 #include <QPixmap>
 #include <QPointer>
@@ -54,8 +56,15 @@ class FeedsModel : public QAbstractItemModel
 {
   Q_OBJECT
 public:
-  explicit FeedsModel(QObject *parent = 0);
+  explicit FeedsModel(QObject *parent = nullptr);
   ~FeedsModel();
+
+  void setLanguageRules(const LanguageFonts::Rules &rules);
+  const LanguageFonts::Rules &languageRules() const { return languageRules_; }
+  QSet<QString> subscriptionLanguages() const;
+  QString languageOverride(int id) const { return languageOverrides_.value(id); }
+  void setLanguageOverrides(const QList<int> &ids, const QString &tag);
+  const LanguageFonts::Rule *articleFonts(int id) const;
 
   void setUpdating(int feedId, bool updating);
   void setView(QTreeView *view);
@@ -64,6 +73,7 @@ public:
   QIcon feedIcon(const QModelIndex &index) const;
   QPixmap customFeedPixmap(const QModelIndex &index) const;
   bool hasSubscriptions() const;
+  QSet<int> folderIds(bool expandedOnly) const;
   bool isFolder(const QModelIndex &index) const;
   bool isFeedInFolder(int feedId, int folderId) const;
   // Total and disabled descendant feeds; no stored folder restriction.
@@ -95,6 +105,9 @@ public:
   QString countNewsUnreadColor_;
   QString feedDisabledUpdateColor_;
 
+signals:
+  void articleFontsChanged(const QSet<int> &ids);
+
 public slots:
   void refresh();
 
@@ -108,6 +121,11 @@ private:
   UserData * userDataById(int id) const;
 
   QPointer<QTreeView> view_;
+  bool resolveFonts(int id);
+  LanguageFonts::Rules languageRules_;
+  QSet<QString> installedFonts_;
+  QHash<int, QString> languageOverrides_;
+  QHash<int, LanguageFonts::Rule> articleFonts_;
   QSqlQueryModel queryModel_;
   int rootParentId_;
   int indexId_;

@@ -64,7 +64,6 @@ public:
   QString styleSheetNewsDefaultFile() const;
 
   bool storeDBMemory() const;
-  bool dbFileExists() const { return dbFileExists_; }
   bool isSaveDataLastFeed() const;
   void sqlQueryExec(const QString &query);
 
@@ -82,6 +81,8 @@ public:
   QList<ApplicationStyle> applicationStyles() const;
   const ApplicationStyle &applicationStyle() const { return applicationStyle_; }
   void applyApplicationStyle(const QString &id);
+  QFont defaultInterfaceFont() const { return systemFont_; }
+  void setInterfaceFont(const QFont &font);
   void setTranslateApplication();
   QString language() const { return langFileName_; }
   void setLanguage(const QString &lang) { langFileName_ = lang; }
@@ -117,6 +118,7 @@ private:
   bool connectDatabase();
   bool confirmPrerelease();
   void setStyleApplication();
+  void applyInterfaceFont(bool reset = false);
   void showSplashScreen();
   void closeSplashScreen();
   void setProgressSplashScreen(int value);
@@ -126,13 +128,16 @@ private:
   enum class ShutdownPhase { Running, ClosingDialogs, Teardown };
   ShutdownPhase shutdownPhase_ = ShutdownPhase::Running;
   int startupExitCode_ = 0;
+#ifdef Q_OS_LINUX
+  QFile legacyInstanceLock_;
+#endif
 
   bool storeDBMemory_ = false;
-  bool dbFileExists_ = false;
   bool isSaveDataLastFeed_ = false;
   ApplicationStyle applicationStyle_;
   QList<ApplicationStyle> startupStyles_;
   QString systemStyleName_;
+  QFont systemFont_;
   bool systemThemeRefreshPending_ = false;
   bool showSplashScreen_ = false;
   bool updateFeedsStartUp_ = false;

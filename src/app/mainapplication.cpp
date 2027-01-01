@@ -16,6 +16,7 @@
 * You should have received a copy of the GNU General Public License
 * along with this program.  If not, see <https://www.gnu.org/licenses/>.
 * ============================================================ */
+#include "preferences/fontstyle.h"
 #include "common/tooltip.h"
 #include "database/pendingdatabase.h"
 #include "backup/databasebackup.h"
@@ -56,6 +57,11 @@
 #endif
 #ifdef Q_OS_LINUX
 #include <QCryptographicHash>
+#include <QRegularExpression>
+#include <cerrno>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #endif
 #ifndef QT_NO_SESSIONMANAGER
 #include <QSessionManager>
@@ -81,6 +87,45 @@ QString linuxInstanceId()
   // QtLocalPeer uses the first six letters and a checksum of the full ID.
   const QByteArray key = (ProjectMetadata::bundleId() + "/" + profile).toUtf8();
   return QString::fromLatin1(QCryptographicHash::hash(key, QCryptographicHash::Sha256).toHex());
+}
+
+// Releases through 0.95.16 use QtLocalPeer's executable-path key on Linux.
+// Share a read lock between modern profiles while excluding its write lock.
+QString lockLegacyInstance(QFile &file)
+{
+  const QString path = QCoreApplication::applicationFilePath();
+  QString prefix = QFileInfo(path).fileName();
+  prefix.remove(QRegularExpression(QStringLiteral("[^a-zA-Z]")));
+  const QByteArray id = path.toUtf8();
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+  const quint16 checksum = qChecksum(QByteArrayView(id));
+#else
+  const quint16 checksum = qChecksum(id.constData(), uint(id.size()));
+#endif
+  const QString name = QStringLiteral("qtsingleapp-%1-%2-%3-lockfile")
+      .arg(prefix.left(6), QString::number(checksum, 16), QString::number(getuid(), 16));
+  const QByteArray filename = QFile::encodeName(QDir::temp().filePath(name));
+  const QString failure = QCoreApplication::translate("MainApplication",
+      "Cannot secure the compatibility lock for older versions:\n%1").arg(QFile::decodeName(filename));
+  const int fd = open(filename.constData(), O_RDONLY | O_CREAT | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0600);
+  if (fd < 0) return failure;
+  if (!file.open(fd, QIODevice::ReadOnly, QFileDevice::AutoCloseHandle)) {
+    close(fd);
+    return failure;
+  }
+
+  struct stat status;
+  if (fstat(fd, &status) != 0 || !S_ISREG(status.st_mode) || status.st_uid != getuid())
+    return failure;
+
+  struct flock lock = {};
+  lock.l_type = F_RDLCK;
+  lock.l_whence = SEEK_SET;
+  if (fcntl(fd, F_OFD_SETLK, &lock) == 0) return {};
+  if (errno == EACCES || errno == EAGAIN)
+    return QCoreApplication::translate("MainApplication",
+        "An older version is still running. Quit it completely, including from the system tray, and try again.");
+  return failure;
 }
 #endif
 
@@ -191,6 +236,19 @@ MainApplication::MainApplication(int &argc, char **argv)
     return;
   }
 
+#ifdef Q_OS_LINUX
+  const QString lockError = lockLegacyInstance(legacyInstanceLock_);
+  if (!lockError.isEmpty()) {
+    startupExitCode_ = 1;
+    beginTeardown();
+    qCritical().noquote() << lockError;
+    QMessageBox dialog(QMessageBox::Critical, applicationName(), lockError, QMessageBox::Ok);
+    dialog.setTextFormat(Qt::PlainText);
+    dialog.exec();
+    return;
+  }
+#endif
+
   // Only the primary instance should initialize the profile and its log file.
   globals.init();
   setWindowIcon(QIcon(":/icons/application-256"));
@@ -202,8 +260,9 @@ MainApplication::MainApplication(int &argc, char **argv)
 
   MigrationDialog::applyScheduled(); // JP: 予約済みの移行。設定とDBを読む前に行う
   createSettings();
-  JpDefaults::applyUiFont(); // JP: 警告画面を含む画面全体のフォント
+  JpDefaults::migrateUiFont(); // JP: 以前の版で保存したフォントを、本家の設定に移す
   AppIcon::initialize(AppSettings::iconStyle.get());
+  AppIcon::setFaviconSharpening(AppSettings::sharpenFavicons.get());
   setTranslateApplication();
   const qint64 settingsMs = stepTimer.elapsed();
   // Run before applying the theme (which saves settings), replacing a pending
@@ -219,6 +278,7 @@ MainApplication::MainApplication(int &argc, char **argv)
   // use Fusion so their palette is authoritative instead of being mixed with
   // platform-specific light/dark rendering.
   systemStyleName_ = style()->objectName();
+  systemFont_ = QApplication::font();
   const qint64 platformNs = stepTimer.nsecsElapsed();
   setStyleApplication();
   const qint64 themeEndNs = stepTimer.nsecsElapsed();
@@ -518,7 +578,11 @@ bool MainApplication::connectDatabase()
   QString title;
   QString message;
   QString replacementError;
-  if (!PendingDatabase::install(dbFileName(), replacementError)) {
+  bool migrated = false;
+  if (!PendingDatabase::install(dbFileName(), replacementError, [&migrated](const QString &path, QString &error) {
+        migrated = Database::prepareDatabase(path, error);
+        return migrated;
+      })) {
     title = tr("Database replacement failed");
     message = tr("Cannot finish the pending database replacement. "
                  "The application has not started.\n\n%1\n\n"
@@ -526,8 +590,7 @@ bool MainApplication::connectDatabase()
                   .arg(replacementError, dbFileName() + ".bak");
     qCritical().noquote() << message;
   } else {
-    dbFileExists_ = QFile::exists(dbFileName());
-    if (Database::initialization(message)) return true;
+    if (Database::initialization(message, migrated)) return true;
     title = Database::tr("Error");
   }
 
@@ -850,8 +913,7 @@ void MainApplication::applyApplicationStyle(const QString &id)
   const QString sheet = AppIcon::styleSheet(ApplicationStyles::styleSheet(selected, palette()));
   const qint64 sheetEndNs = timer.nsecsElapsed();
   setStyleSheet(sheet);
-  // JP: スタイルの設定時に、Qtがメニューなどのフォントを Windows の標準に戻すため
-  JpDefaults::applyUiFont();
+  applyInterfaceFont();
   const qint64 applyEndNs = timer.nsecsElapsed();
   Settings().setValue("Settings/theme", selected.id);
   const qint64 totalNs = timer.nsecsElapsed();
@@ -864,6 +926,41 @@ void MainApplication::applyApplicationStyle(const QString &id)
       .arg(styleMsText(clearEndNs - discoveryNs)).arg(styleMsText(paletteEndNs - clearEndNs))
       .arg(styleMsText(sheetEndNs - paletteEndNs)).arg(styleMsText(applyEndNs - sheetEndNs))
       .arg(styleMsText(totalNs - applyEndNs));
+}
+
+void MainApplication::setInterfaceFont(const QFont &selected)
+{
+  if (FontStyle::matches(selected, QApplication::font())) return;
+
+  Settings settings("InterfaceFont");
+  const bool reset = FontStyle::matches(selected, systemFont_);
+  if (reset) {
+    settings.remove("family");
+    settings.remove("size");
+    settings.remove("style");
+  } else {
+    settings.setValue("family", selected.family());
+    settings.setValue("size", selected.pointSizeF());
+    settings.setValue("style", FontStyle::attributes(selected));
+  }
+  applyInterfaceFont(reset);
+}
+
+void MainApplication::applyInterfaceFont(bool reset)
+{
+  Settings settings("InterfaceFont");
+  const QString family = settings.value("family").toString();
+  const qreal size = settings.value("size").toDouble();
+  QFont font = systemFont_;
+  if (!reset) {
+    if (family.isEmpty() || size <= 0) return;
+    font.setFamily(family);
+    font.setPointSizeF(size);
+    FontStyle::apply(font, settings.value("style").toStringList());
+  }
+  // A style change can restore platform fonts for menus and headers.
+  QApplication::setFont(font);
+  if (!styleSheet().isEmpty()) setStyleSheet(styleSheet());
 }
 
 void MainApplication::setStyleApplication()
@@ -1076,7 +1173,7 @@ void MainApplication::setProxy()
 #ifdef NQRSS_ENABLE_DONATE_BUTTON
 void MainApplication::openDonationPage(QWidget *parent)
 {
-  if (!openExternalUrl(QUrl(QStringLiteral("https://ko-fi.com/artemstashkinov"))))
+  if (!openExternalUrl(QUrl(ProjectMetadata::donationUrl())))
     QMessageBox::warning(parent, tr("Donate"), tr("Could not open the Ko-fi donation page."));
 }
 #endif

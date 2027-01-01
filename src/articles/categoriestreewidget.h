@@ -26,7 +26,15 @@ class CategoriesTreeWidget : public QTreeWidget
 {
   Q_OBJECT
 public:
-  explicit CategoriesTreeWidget(QWidget *parent = 0);
+  explicit CategoriesTreeWidget(QWidget *parent = nullptr);
+
+  // Inherit the tree's current font, overriding only unread emphasis.
+  static void setUnreadFont(QTreeWidgetItem *item, bool unread) {
+    QFont emphasis;
+    emphasis.setStyleName(QString());
+    emphasis.setBold(true);
+    item->setData(0, Qt::FontRole, unread ? QVariant::fromValue(emphasis) : QVariant());
+  }
 
   static void setLabelIcon(QTreeWidgetItem *item, const QByteArray &data);
 

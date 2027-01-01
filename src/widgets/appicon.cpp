@@ -9,12 +9,20 @@
 #include <QLibraryInfo>
 #include <QVersionNumber>
 #include <QRegularExpression>
+#include <algorithm>
+#include <utility>
 
 // Read once at startup. Existing actions and cached decorations keep their
 // original style until restart, even if another window is opened meanwhile.
 namespace AppIcon {
 enum class Style { Automatic, Classic, Modern };
 static Style style = Style::Automatic;
+static bool sharpenFavicons = true;
+
+void setFaviconSharpening(bool enabled)
+{
+  sharpenFavicons = enabled;
+}
 
 void initialize(const QString &id)
 {
@@ -102,11 +110,44 @@ QString styleSheet(const QString &sheet)
   return start ? result + sheet.mid(start) : sheet;
 }
 
+// Add a quarter of the difference from the four-neighbor average.
+// Limit each channel to its local range to avoid halos beside hard edges.
+static int sharpenChannel(int center, int left, int right, int up, int down)
+{
+  const int delta = 4 * center - left - right - up - down;
+  return qBound(std::min({center, left, right, up, down}), center + delta / 16,
+                std::max({center, left, right, up, down}));
+}
+
+static QPixmap sharpenFavicon(const QPixmap &scaled)
+{
+  const QImage input = scaled.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+  QImage output = input.copy();
+  if (output.isNull()) return scaled;
+  for (int y = 1; y < input.height() - 1; ++y) {
+    const auto *above = reinterpret_cast<const QRgb *>(input.constScanLine(y - 1));
+    const auto *row = reinterpret_cast<const QRgb *>(input.constScanLine(y));
+    const auto *below = reinterpret_cast<const QRgb *>(input.constScanLine(y + 1));
+    auto *out = reinterpret_cast<QRgb *>(output.scanLine(y));
+    for (int x = 1; x < input.width() - 1; ++x) {
+      const QRgb c = row[x], l = row[x - 1], r = row[x + 1], u = above[x], d = below[x];
+      // Leave transparent edges and their neighbors exactly as Qt scaled them.
+      if (qAlpha(c & l & r & u & d) != 255) continue;
+      out[x] = qRgb(sharpenChannel(qRed(c), qRed(l), qRed(r), qRed(u), qRed(d)),
+                    sharpenChannel(qGreen(c), qGreen(l), qGreen(r), qGreen(u), qGreen(d)),
+                    sharpenChannel(qBlue(c), qBlue(l), qBlue(r), qBlue(u), qBlue(d)));
+    }
+  }
+  return QPixmap::fromImage(std::move(output));
+}
+
 class Engine final : public QIconEngine
 {
 public:
   Engine(const QString &path, const QString &classic)
     : modern_(path.isEmpty() ? QIcon() : QIcon(path)), original_(classic) {}
+
+  explicit Engine(const QPixmap &favicon) : original_(favicon), favicon_(true) {}
 
   QIconEngine *clone() const override { return new Engine(*this); }
 
@@ -170,16 +211,21 @@ private:
     if (source.size() == pixels) return source;
 
     // Reuse resized variants across repaints, including disabled actions.
-    const QString key = QStringLiteral("nqrss-classic-%1-%2-%3-%4")
+    // Compare physical sizes before padding. Both dimensions must fit at 1.2x.
+    const bool sharpen = favicon_ && sharpenFavicons &&
+        pixels.width() * 5 >= source.width() * 6 && pixels.height() * 5 >= source.height() * 6;
+    const QString key = (sharpen ? QStringLiteral("nqrss-sharp-%1-%2-%3-%4")
+                                 : QStringLiteral("nqrss-classic-%1-%2-%3-%4"))
         .arg(source.cacheKey()).arg(pixels.width()).arg(pixels.height()).arg(int(style));
     QPixmap result;
     if (QPixmapCache::find(key, &result)) return result;
     source.setDevicePixelRatio(1);
     // Automatic keeps native 16 px artwork centred in 17 and 18 px slots.
     // Enlarge PNG-only services even when a larger SVG would be preferred.
-    if (style == Style::Classic || !preferClassic ||
+    if (favicon_ || style == Style::Classic || !preferClassic ||
         source.width() > pixels.width() || source.height() > pixels.height())
       source = source.scaled(pixels, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    if (sharpen && !source.isNull()) source = sharpenFavicon(source);
     if (source.size() == pixels) {
       result = source;
     } else {
@@ -195,6 +241,7 @@ private:
 
   QIcon modern_;
   QIcon original_;
+  bool favicon_ = false;
 };
 
 QIcon icon(const QString &path)
@@ -215,7 +262,15 @@ QIcon icon(const QString &svgPath, const QString &pngPath)
 QIcon feed(const QByteArray &favicon)
 {
   QPixmap custom;
-  if (!favicon.isEmpty() && custom.loadFromData(favicon)) return QIcon(custom);
+  if (!favicon.isEmpty()) custom.loadFromData(favicon);
+  return feedPixmap(custom);
+}
+
+QIcon feedPixmap(const QPixmap &favicon)
+{
+  // A plain pixmap icon can leave enlargement to the platform style.
+  // Render from the original pixels at the destination's current DPR.
+  if (!favicon.isNull()) return QIcon(new Engine(favicon));
   static const QIcon fallback = icon(QStringLiteral(":/icons/feed-default"));
   return fallback;
 }

@@ -29,6 +29,7 @@ public:
 
   static void createSettings(const QString &fileName = QString());
   static bool syncSettings();
+  static bool validateIniSnapshot(const QString &path);
   static void releaseThreadStorage();
   QString fileName();
 
@@ -75,6 +76,9 @@ constexpr Setting<bool> showCloseButtonTab = {"Settings/showCloseButtonTab", tru
 constexpr Setting<bool> hideDonateButton = {"Settings/hideDonateButton", false};
 #endif
 constexpr Setting<bool> updateCheckEnabled = {"Settings/updateCheckEnabled", true};
+// Persist these IDs independently of the order of the options.
+enum class FeedDoubleClick : int { Update = 0, NewTab = 1, Homepage = 2, MarkRead = 3, Properties = 4, Nothing = 5 };
+constexpr Setting<int> feedDoubleClickAction = {"Settings/feedDoubleClickAction", int(FeedDoubleClick::Update)};
 constexpr Setting<int> openingFeedAction = {"Settings/openingFeedAction", 0};
 constexpr Setting<bool> openArticleOnFeedSelection = {"Settings/openNewsWebViewOn", true};
 constexpr Setting<int> timeoutRequest = {"Settings/timeoutRequest", 15};
@@ -87,6 +91,8 @@ constexpr Setting<bool> returnFocusAfterLink = {"Settings/returnFocusAfterLink",
 constexpr Setting<bool> returnFocusWaylandWarningShown = {"Settings/returnFocusWaylandWarningShown", false};
 constexpr Setting<bool> highQualityImageScaling = {"Settings/highQualityImageScaling", false};
 
+constexpr Setting<bool> useGdiFonts = {"Settings/useGdiFonts", false};
+constexpr Setting<bool> sharpenFavicons = {"Settings/sharpenFavicons", true};
 extern const Setting<QString> iconStyle;
 extern const Setting<QString> toolBarStyle;
 extern const Setting<QString> mainToolBar;

@@ -374,6 +374,7 @@ void MainWindow::slotCloseTab(int index)
     }
     stackedWidget_->removeWidget(widget);
     tabBar_->removeTab(index);
+    updateTabRow(); // JP:
     // A deferred switch may have left the closing page active even though
     // removing its tab did not change the bar's selected index.
     if (currentNewsTab == widget)
@@ -931,6 +932,7 @@ int MainWindow::addTab(NewsTabWidget *widget)
   tabBar_->setTabButton(indexTab,
                         QTabBar::LeftSide,
                         widget->newsTitleLabel_);
+  updateTabRow(); // JP:
 
   return indexTab;
 }

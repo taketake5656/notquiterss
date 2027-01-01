@@ -422,6 +422,12 @@ void MainWindow::createTabBarWidget()
   connect(prevTabAct_, &QAction::triggered, tabBar_, &TabBar::slotPrevTab);
 }
 
+// JP: メニューバーを隠しているときは、代わりのメニューボタンがこの行にあるので残す
+void MainWindow::updateTabRow()
+{
+  tabBarWidget_->setVisible(tabBar_->count() > 1 || !showMenuBarAct_->isChecked());
+}
+
 void MainWindow::createCentralWidget()
 {
   stackedWidget_ = new QStackedWidget(this);

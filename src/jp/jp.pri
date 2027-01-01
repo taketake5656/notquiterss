@@ -3,6 +3,8 @@ HEADERS += \
     $$PWD/articlestyle.h \
     $$PWD/articlestyleoption.h \
     $$PWD/articlestyler.h \
+    $$PWD/directsites/directoption.h \
+    $$PWD/directsites/directsites.h \
     $$PWD/duplicates/duplicategroups.h \
     $$PWD/duplicates/duplicatelist.h \
     $$PWD/duplicates/duplicatenews.h \
@@ -30,6 +32,8 @@ HEADERS += \
 SOURCES += \
     $$PWD/articlestyle.cpp \
     $$PWD/articlestyleoption.cpp \
+    $$PWD/directsites/directoption.cpp \
+    $$PWD/directsites/directsites.cpp \
     $$PWD/duplicates/duplicategroups.cpp \
     $$PWD/duplicates/duplicatelist.cpp \
     $$PWD/duplicates/duplicatenews.cpp \

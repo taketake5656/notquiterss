@@ -73,7 +73,7 @@ private:
   void cancelImages();
   static bool contains(const QList<QUrl> &sites, const QUrl &url);
   static void removeSite(QList<QUrl> &sites, const QUrl &url);
-  void removeProfile(int attemptsLeft, std::function<void(bool)> done);
+  void removeProfiles(int attemptsLeft, std::function<void(bool)> done);
 
   mutable QMutex mutex_;
   QHash<int, QString> modes_;         // mutex_で保護。フィードIDとURL
@@ -93,6 +93,7 @@ private:
   QHash<int, QDateTime> lastSuccess_;
   QWidget *host_ = nullptr;
   WebViewSession *session_ = nullptr;
+  bool direct_ = false;               // session_がプロキシを使わない
   QTimer timeout_;
   QTimer idle_;
 };

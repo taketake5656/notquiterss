@@ -13,6 +13,7 @@
 #include "feeds/feedpropertiesdialog.h"
 #include "app/mainapplication.h"
 #include "feeds/update/updatefeeds.h"
+#include "jp/directsites/directoption.h" // JP:
 #include "jp/fulltext/fulltext.h" // JP:
 #include "jp/fulltext/fulltextstore.h" // JP:
 #include <QImage>
@@ -670,6 +671,7 @@ void MainWindow::showFeedPropertiesDlg()
     feedPropertiesDialog->setFolderDisabledCounts(counts.first, counts.second);
   }
   properties_tmp = properties;
+  if (isFeed) DirectOption::addPropertiesOption(feedPropertiesDialog, feedId); // JP: プロキシを使わないサイト
   if (isFeed) BrowserFeeds::addPropertiesOption(feedPropertiesDialog, feedId); // JP: 取得方法の切り替え
   if (isFeed) FullText::addPropertiesOption(feedPropertiesDialog, feedId); // JP: 抜粋と全文
 

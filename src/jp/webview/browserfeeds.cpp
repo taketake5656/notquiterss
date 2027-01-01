@@ -13,6 +13,7 @@
 #include "feeds/feedsmodel.h"
 #include "feeds/feedsview.h"
 #include "feeds/update/requestfeed.h"
+#include "jp/directsites/directsites.h"
 #include "mainwindow/mainwindow.h"
 #include "widgets/databaseui.h"
 
@@ -132,6 +133,7 @@ bool available()
 
 void attach(RequestFeed *requests, MainWindow *window)
 {
+  if (!fetcher.load()) DirectSites::load(QSqlDatabase::database());
   if (!available()) return;
   auto *instance = fetcher.load();
   if (!instance) {
@@ -213,6 +215,11 @@ bool verifyNewFeed(QWidget *parent, const QString &url, QByteArray &data, QStrin
 void enable(int feedId, const QString &url)
 {
   setMode(feedId, url, true);
+}
+
+void retrySite(const QString &url)
+{
+  if (auto *instance = fetcher.load()) instance->verified(url);
 }
 
 void addMenuAction(QMenu *menu, MainWindow *window, int feedId, const QString &url)

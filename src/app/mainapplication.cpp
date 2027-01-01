@@ -26,6 +26,7 @@
 #include "network/cookiejar.h"
 #include "database/database.h"
 #include "globals.h"
+#include "jp/directsites/directsites.h" // JP:
 #include "jp/jpdefaults.h" // JP:
 #include "jp/migration/migrationdialog.h" // JP:
 #include "network/networkmanager.h"
@@ -1168,6 +1169,7 @@ void MainApplication::setProxy()
     QNetworkProxyFactory::setUseSystemConfiguration(true);
   else
     QNetworkProxy::setApplicationProxy(networkProxy_);
+  DirectSites::installProxy(networkProxy_); // JP: サイトごとの例外
 }
 
 #ifdef NQRSS_ENABLE_DONATE_BUTTON

@@ -4,6 +4,7 @@
 #include "feedbody.h"
 #include "webviewsession.h"
 #include "feeds/update/requestfeed.h"
+#include "jp/directsites/directsites.h"
 #include "jp/exstore.h"
 
 #include <QDebug>
@@ -86,6 +87,7 @@ void BrowserFeedFetcher::loadModes()
     return;
   }
   while (q.next()) modes.insert(q.value(0).toInt(), q.value(1).toString());
+  DirectSites::load(QSqlDatabase::database());
   QMutexLocker lock(&mutex_);
   modes_ = modes;
 }
@@ -197,12 +199,16 @@ void BrowserFeedFetcher::next()
   idle_.stop();
   if (!current_.done) emit stageChanged(current_.feedId, tr("Connecting…"));
 
+  // 接続の経路が違うサイトに移るときは、ブラウザを作り直す
+  const bool direct = DirectSites::contains(QUrl(current_.url));
+  if (session_ && direct != direct_) closeBrowser();
   if (!session_) {
+    direct_ = direct;
     // 画面には出さない。大きさだけは普通の窓と同じにしておく
     host_ = new QWidget();
     host_->setAttribute(Qt::WA_NativeWindow);
     host_->resize(1000, 800);
-    session_ = new WebViewSession(host_, WebViewSession::Mode::Background, this);
+    session_ = new WebViewSession(host_, WebViewSession::Mode::Background, direct, this);
     connect(session_, &WebViewSession::responseReceived, this, &BrowserFeedFetcher::received);
     connect(session_, &WebViewSession::loadFailed, this, [this](const QString &error) { finish(-1, error); });
     connect(session_, &WebViewSession::sessionFailed, this, [this](const QString &error) {
@@ -390,17 +396,20 @@ void BrowserFeedFetcher::clearData(std::function<void(bool)> done)
   blocked_.clear();
   blockedImageSites_.clear();
   notifiedImageSites_.clear();
-  removeProfile(20, std::move(done));
+  removeProfiles(20, std::move(done));
 }
 
-void BrowserFeedFetcher::removeProfile(int attemptsLeft, std::function<void(bool)> done)
+void BrowserFeedFetcher::removeProfiles(int attemptsLeft, std::function<void(bool)> done)
 {
   // ブラウザのプロセスが終わるまで、ファイルは使用中のことがある
   QTimer::singleShot(500, this, [this, attemptsLeft, done = std::move(done)]() mutable {
-    QDir profile(WebViewSession::profileDir());
-    const bool removed = !profile.exists() || profile.removeRecursively();
+    bool removed = true;
+    for (const bool direct : {false, true}) {
+      QDir profile(WebViewSession::profileDir(direct));
+      if (profile.exists() && !profile.removeRecursively()) removed = false;
+    }
     if (!removed && attemptsLeft > 0) {
-      removeProfile(attemptsLeft - 1, std::move(done));
+      removeProfiles(attemptsLeft - 1, std::move(done));
       return;
     }
     clearing_ = false;

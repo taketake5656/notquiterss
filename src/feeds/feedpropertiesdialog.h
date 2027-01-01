@@ -23,6 +23,7 @@
 #include "feedbulksettings.h"
 #include "widgets/lineedit.h"
 #include "widgets/toolbutton.h"
+#include "jp/feeddates/folderdates.h" // JP:
 #include "jp/feedschedule/folderschedule.h" // JP:
 
 namespace LanguageFonts { class FeedBox; }
@@ -111,6 +112,9 @@ public:
   // JP: フォルダの中の全フィードの更新間隔。変えていなければ空を返す
   void setFolderSchedule(const FolderSchedule::Summary &summary, const FeedBulkSettings::Schedule &fallback);
   std::optional<FeedBulkSettings::Schedule> folderScheduleChange() const;
+  // JP: フォルダの中の全フィードの配信日の設定。変えていなければ空を返す
+  void setFolderDates(const FolderDates::Summary &summary);
+  std::optional<FolderDates::Policy> folderDatesChange() const;
   bool loadBulkTargets(QSqlDatabase db, bool defaultIcons, QString &error);
   QList<int> bulkFeedIds() const;
   QString bulkActionName() const;
@@ -172,6 +176,10 @@ private:
   QSpinBox *updateInterval_;
   QComboBox *updateIntervalType_;
   QGroupBox *folderSchedule_ = nullptr;     // JP:
+  QGroupBox *folderDates_ = nullptr;        // JP:
+  QRadioButton *mixedDates_ = nullptr;      // JP: フィードごとに異なる
+  FolderDates::Policy datesChoice() const;  // JP:
+  std::optional<FolderDates::Policy> initialDates_; // JP:
   QRadioButton *mixedSchedule_ = nullptr;   // JP: フィードごとに異なる
   FeedBulkSettings::Schedule scheduleChoice() const; // JP:
   std::optional<FeedBulkSettings::Schedule> initialSchedule_; // JP:

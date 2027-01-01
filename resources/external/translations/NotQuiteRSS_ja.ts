@@ -1767,6 +1767,14 @@ Expired cookies skipped: %1.</source>
         <source>Feeds have different schedules (keep them)</source>
         <translation>フィードごとに異なる（変更しない）</translation>
     </message>
+    <message>
+        <source>Changing this setting replaces the publication date settings of all %1 feeds in this folder and its subfolders.</source>
+        <translation>変更すると、このフォルダとサブフォルダにある %1 件のフィードすべての配信日の設定を置き換えます。</translation>
+    </message>
+    <message>
+        <source>Feeds have different settings (keep them)</source>
+        <translation>フィードごとに異なる（変更しない）</translation>
+    </message>
 </context>
 <context>
     <name>FeedReadState</name>

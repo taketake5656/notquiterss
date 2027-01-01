@@ -99,7 +99,8 @@ QString MainWindow::saveFolderProperties(FeedPropertiesDialog *dialog, int folde
   const auto columns = dialog->columnSettings();
   const bool changeDisabled = dialog->folderDisableChanged();
   const auto schedule = dialog->folderScheduleChange(); // JP: 中の全フィードの更新間隔
-  const bool transaction = changeDisabled || schedule; // JP:
+  const auto dates = dialog->folderDatesChange(); // JP: 中の全フィードの配信日の設定
+  const bool transaction = changeDisabled || schedule || dates; // JP:
   if (transaction && !db_.transaction())
     return db_.lastError().text().isEmpty() ? tr("Could not start a transaction.") : db_.lastError().text();
   QSqlQuery q(db_);
@@ -124,6 +125,7 @@ QString MainWindow::saveFolderProperties(FeedPropertiesDialog *dialog, int folde
   }
   q.finish();
   if (schedule && !FolderSchedule::write(q, folderId, *schedule)) return fail(q.lastError().text()); // JP:
+  if (dates && !FolderDates::write(q, folderId, *dates)) return fail(q.lastError().text()); // JP:
 
   QList<int> affectedFeeds;
   if (changeDisabled) {
@@ -147,7 +149,7 @@ QString MainWindow::saveFolderProperties(FeedPropertiesDialog *dialog, int folde
     if (!q.exec()) return fail(q.lastError().text());
     q.finish();
     if (!db_.commit()) return fail(db_.lastError().text());
-  } else if (schedule && !db_.commit()) { // JP:
+  } else if (transaction && !db_.commit()) { // JP:
     return fail(db_.lastError().text());
   }
   // JP: 保存した更新間隔を、一覧のデータにも反映する
@@ -160,6 +162,20 @@ QString MainWindow::saveFolderProperties(FeedPropertiesDialog *dialog, int folde
     feedsModel_->setData(feedsModel_->indexSibling(feed, "updateIntervalEnable"), schedule->mode);
     feedsModel_->setData(feedsModel_->indexSibling(feed, "updateInterval"), schedule->interval);
     feedsModel_->setData(feedsModel_->indexSibling(feed, "updateIntervalType"), schedule->unit);
+  }
+  // JP: 配信日の設定も同じ
+  FolderDates::Summary dated;
+  QString datesError;
+  if (dates && !FolderDates::read(db_, folderId, dated, datesError))
+    qWarning() << "Could not reload folder publication dates:" << datesError;
+  for (int id : std::as_const(dated.feeds)) {
+    const auto feed = feedsModel_->indexById(id);
+    feedsModel_->setData(feedsModel_->indexSibling(feed, "addSingleNewsAnyDateOn"),
+                         dates->mode == FolderDates::Mode::Any ? 1 : 0);
+    feedsModel_->setData(feedsModel_->indexSibling(feed, "avoidedOldSingleNewsDateOn"),
+                         dates->mode == FolderDates::Mode::Cutoff ? 1 : 0);
+    if (dates->mode == FolderDates::Mode::Cutoff)
+      feedsModel_->setData(feedsModel_->indexSibling(feed, "avoidedOldSingleNewsDate"), dates->cutoff);
   }
 
   // Update the cached model only after all database writes succeed. Schedules
@@ -662,11 +678,19 @@ void MainWindow::showFeedPropertiesDlg()
     qWarning() << "Could not read folder schedules:" << scheduleError;
     folderSchedule = {}; // 一部しか読めなかったときは、変更させない
   }
+  // JP: 配信日の設定も同じ
+  FolderDates::Summary folderDates;
+  QString datesError;
+  if (!isFeed && !FolderDates::read(db_, feedId, folderDates, datesError)) {
+    qWarning() << "Could not read folder publication dates:" << datesError;
+    folderDates = {};
+  }
 
   access.unlock();
   feedPropertiesDialog->setFeedProperties(properties);
   if (!isFeed) {
     feedPropertiesDialog->setFolderSchedule(folderSchedule, {-1, updateFeedsInterval_, updateFeedsIntervalType_}); // JP:
+    feedPropertiesDialog->setFolderDates(folderDates); // JP:
     const auto counts = feedsModel_->folderDisabledCounts(feedId);
     feedPropertiesDialog->setFolderDisabledCounts(counts.first, counts.second);
   }

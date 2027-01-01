@@ -138,7 +138,7 @@ struct Writer {
     static const QSet<QString> allowed = {"p", "div", "span", "br", "hr", "a", "img", "b", "strong",
       "i", "em", "u", "s", "del", "small", "sub", "sup", "blockquote", "pre", "code", "tt",
       "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "dl", "dt", "dd", "table",
-      "thead", "tbody", "tfoot", "tr", "td", "th", "caption", "figure", "figcaption", "center"};
+      "thead", "tbody", "tfoot", "tr", "td", "th", "caption", "center"};
     for (; node; node = node->next) {
       if (++nodes > 50000) break;
       if (node->type == XML_TEXT_NODE || node->type == XML_CDATA_SECTION_NODE) {
@@ -170,7 +170,8 @@ struct Writer {
       }
       if (drop.contains(tag)) continue;
       if (styler && tag == "font") tag = "span"; // JP: 文字色だけを使う
-      if (tag == "figure" || tag == "figcaption") tag = "div"; // JP: Qtは段落として扱わず、前の文字と同じ行に並べる
+      // Qt rich text needs explicit blocks for figures and their captions.
+      if (tag == "figure" || tag == "figcaption") tag = "div";
       if (!allowed.contains(tag)) {
         out += render(node->children, depth + 1);
         continue;
@@ -190,7 +191,7 @@ struct Writer {
       if (!id.isEmpty()) out += "<a" + attribute("name", prefix + id) + ">&#8203;</a>";
       if (tag == "img") {
         QString src = attr(node, "src").trimmed();
-        // JP: 遅延読み込みでは、srcに仮の画像、data-srcに本来の画像が入る
+        // Lazy loaders often leave a placeholder in src.
         const QString lazy = attr(node, "data-src").trimmed();
         if (src.isEmpty() || (!lazy.isEmpty() && ArticleContent::isRemoteImage(base.resolved(QUrl(lazy)))))
           src = lazy;
@@ -281,6 +282,16 @@ bool ArticleContent::isExternalLink(const QUrl &url)
 }
 
 bool ArticleContent::isInlineImage(const QUrl &url) { return dataImage(url); }
+QSizeF ArticleContent::fitImage(const QSizeF &declared, const QSize &actual)
+{
+  // Thin rules and spacers are often stretched intentionally.
+  constexpr int thin = 8;
+  if (declared.width() < thin || declared.height() < thin ||
+      actual.width() < thin || actual.height() < thin)
+    return declared;
+  return QSizeF(actual).scaled(declared, Qt::KeepAspectRatio);
+}
+
 bool ArticleContent::isRemoteImage(const QUrl &url) {
   return isExternalLink(url) && (url.scheme() == "http" || url.scheme() == "https");
 }

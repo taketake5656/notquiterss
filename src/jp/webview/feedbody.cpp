@@ -25,14 +25,6 @@ bool isFeed(const QByteArray &data)
   return root.match(beginning(data)).hasMatch();
 }
 
-bool isWebPage(const QByteArray &data)
-{
-  static const QRegularExpression page(QStringLiteral(
-      R"(^\s*(?:<\?.*?\?>\s*|<!--.*?-->\s*)*<(?:!DOCTYPE\s+html|html|head|body)[\s>])"),
-      QRegularExpression::DotMatchesEverythingOption | QRegularExpression::CaseInsensitiveOption);
-  return page.match(beginning(data)).hasMatch();
-}
-
 QString charset(const QString &contentType)
 {
   static const QRegularExpression rx(

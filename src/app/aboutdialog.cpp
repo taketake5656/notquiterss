@@ -110,10 +110,8 @@ AboutDialog::AboutDialog(QWidget *parent) :
       : QStringLiteral("<br>%1 %2").arg(tr("Revision").toHtmlEscaped(), revision.toHtmlEscaped());
   const QString dependencies = tr("Uses ").toHtmlEscaped()
       + QStringLiteral("Qt-%1, SQLite-%2").arg(QT_VERSION_STR, SQLITE_VERSION);
-  const QString originalProjectName = QStringLiteral("QuiteRSS Project");
-  QString originalCredit = ProjectMetadata::originalCopyright().toHtmlEscaped();
-  originalCredit.replace(originalProjectName,
-                         link(ProjectMetadata::originalProjectUrl(), originalProjectName));
+  const QString originalCredit = link(ProjectMetadata::originalProjectUrl(),
+                                      ProjectMetadata::originalCopyright());
   const QStringList links{
     link(ProjectMetadata::homepageUrl(), tr("Homepage")),
     link(ProjectMetadata::issuesUrl(), tr("Report a Problem")), // JP: 問い合わせ先はフォークのIssues
@@ -320,6 +318,7 @@ AboutDialog::AboutDialog(QWidget *parent) :
     }
     table->cellAt(row, 1).firstCursorPosition().insertText(entry.path, format);
   }
+  information->moveCursor(QTextCursor::Start);
 
   connect(information, &QTextBrowser::anchorClicked, information, [entries, pathRows](const QUrl &url) {
     const int row = pathRows.value(url, -1);

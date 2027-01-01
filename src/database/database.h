@@ -34,10 +34,13 @@ public:
   static AccessLock backgroundAccess();
 
   static int version();
-  static bool initialization(QString &error);
+  static bool initialization(QString &error, bool migrated);
   static void shutdown();
   static bool createdNewDatabase();
-  static bool memoryDatabaseUnchanged();
+  static bool databaseUnchanged();
+  // Compare only within this live observer's lifetime, under database access.
+  // A negative value means change detection is unavailable.
+  static qint64 dataVersion();
   // Create a new connection in the calling thread. The caller owns its removal.
   static QSqlDatabase connection(const QString &connectionName);
   // Copy the live database to disk, or load it at startup. An alternate save
@@ -45,12 +48,13 @@ public:
   static bool sqliteDBMemFile(QSqlDatabase &db, QString &error, bool save = true,
                              const QString &fileName = QString());
 
+  static bool prepareDatabase(const QString &path, QString &message, bool migrated = false);
+
 private:
   static bool setPragma(QSqlDatabase &db, QString *error = nullptr);
   static bool createDatabase(QSqlDatabase &db, QString &error);
   static bool createTables(QSqlDatabase &db, QString &error);
   static bool maintainIndexes(QSqlDatabase &db, QString &error);
-  static bool prepareDatabase(QString &message);
   static bool upgradeDatabase(QSqlDatabase &db, QString &error);
   static bool createLabels(QSqlDatabase &db, QString &error);
   static bool createDefaultFeeds(QSqlDatabase &db, QString &error);

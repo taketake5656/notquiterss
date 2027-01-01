@@ -67,7 +67,8 @@ public:
   void disconnectObjects();
 
   void retranslateStrings();
-  void setSettings(bool init = true, bool newTab = true);
+  enum class SettingsMode { NewTab, ReuseTab, ActivateTab, ApplyOptions };
+  void setSettings(SettingsMode mode = SettingsMode::NewTab);
   void refreshFeedDisplay(bool images);
   void refreshAppearance(bool reloadArticle = false);
   void reloadArticles(int newsId = 0); // JP:
@@ -177,6 +178,8 @@ private slots:
 private:
   void resizeNewsList(int delta);
   void saveImageAs(const QUrl &url, const QByteArray &data);
+  void updateSplitterOrientation();
+  void applyPanelStyle();
   void reloadDisplayedArticle();
   struct CachedArticle {
     QString sanitizedAuthor;
@@ -242,6 +245,7 @@ private:
   QString htmlString_;
   QString htmlRtlString_;
   QString cssString_;
+  QSet<int> newspaperFeeds_;
   QHash<int, CachedArticle> newspaperCache_;
   bool newspaperCacheAutoLoadImages_ = false;
 

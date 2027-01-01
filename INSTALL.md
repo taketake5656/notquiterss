@@ -319,8 +319,8 @@ Test the complete _build/release/target directory on a PC without Qt or MSYS2.
 
 Manually dispatch the "Windows legacy CPUs (Qt 5, x86/SSE2)" workflow from
 GitHub Actions. It uses the MSYS2 MINGW32 compiler with 64-bit host build tools.
-It builds Qt 5.15.18, OpenSSL 3.5 LTS and a pinned libxml2 release from source.
-All three libraries, the application and QtSingleApplication use
+It builds Qt 5.15.18, OpenSSL 3.5 LTS, SQLite 3.55.0 and libxml2 from source.
+All four libraries, the application and QtSingleApplication use
 -march=pentium4 -mtune=generic. The
 package requires SSE2 and also runs on 64-bit Windows with
 32-bit application support. CPU compatibility does not establish compatibility
@@ -330,8 +330,12 @@ Qt includes SVG/image-format plugins and widget translations. Packaging adds
 32-bit runtime dependencies and rejects any 64-bit EXE/DLL. The source-built Qt
 installation is cached against the workflow, build script and installed toolchain
 packages. libxml2 is linked statically, and the workflow packages the same
-OpenSSL major version that Qt was built against. SQLite, iconv and compiler
-runtime DLLs come from MSYS2 packages. Test their CPU and OS requirements on
+OpenSSL major version that Qt was built against. Qt and the application use
+the same 32-bit SQLite DLL,
+built from the checksum-verified amalgamation with Windows 7 API targets.
+The workflow checks the SQLite version, thread safety, memdb and WAL support.
+Python runs only on the 64-bit build host. The iconv and compiler runtime
+DLLs come from MSYS2 packages. Test their CPU and OS requirements on
 the target PC.
 
 ## macOS (Homebrew, native architecture)
@@ -409,9 +413,9 @@ share/licenses/qtsingleapplication directory. Packaged shared QtSingleApplicatio
 builds also require that shared library; the helper's static build does not.
 
 The release workflows run scripts/stage-licenses.py before packaging or
-signing. Windows Qt 6 uses resources/licenses, Windows Legacy uses licenses,
-the AppImage uses usr/share/NotQuiteRSS/licenses and macOS uses
-Contents/Resources/licenses. The common libxml2 notices come from Copyright,
+signing. Both Windows builds use `resources/licenses` by default. The AppImage
+uses `usr/share/NotQuiteRSS/licenses` and macOS uses `Contents/Resources/licenses`.
+The common libxml2 notices come from Copyright,
 dict.c and list.c in libxml2 2.15.4. Review them when changing versions.
 Check the runtime DLL list when adding Windows dependencies. The helper
 covers the known MinGW runtimes. Distribute corresponding sources as required

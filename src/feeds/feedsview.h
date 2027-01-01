@@ -19,6 +19,8 @@
 #ifndef FEEDSVIEW_H
 #define FEEDSVIEW_H
 
+#include <QSet>
+
 #include <QtWidgets>
 #include <QTimer>
 #include "feedsmodel.h"
@@ -28,7 +30,7 @@ class FeedsView : public QTreeView
 {
   Q_OBJECT
 public:
-  explicit FeedsView(QWidget * parent = 0);
+  explicit FeedsView(QWidget * parent = nullptr);
   int selectId_ = 0;
   bool selectIdEn_;
   bool autocollapseFolder_;
@@ -66,7 +68,7 @@ public slots:
 signals:
   // Emitted after a navigation command updates the selection.
   void navigationActivated(const QModelIndex &index);
-  void signalDoubleClicked();
+  void signalDoubleClicked(int feedId);
   void signalMiddleClicked();
   void pressKeyUp();
   void pressKeyDown();
@@ -102,9 +104,9 @@ private:
   QPoint dragStartPos_;
   QTimer dragAutoScrollTimer_;
   QAbstractItemView::ScrollMode dragScrollMode_;
-  QList<int> expandedList;
+  QSet<int> expandedIds_;
   int expandedOldId_;
-  QModelIndex indexClicked_;
+  QPersistentModelIndex indexClicked_;
 
   bool canDropAt(QModelIndex index) const;
   bool shouldAutoScroll(const QPoint &pos) const;

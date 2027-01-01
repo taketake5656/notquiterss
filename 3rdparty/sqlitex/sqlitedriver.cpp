@@ -26,24 +26,17 @@
 
 #include "sqliteextension.h"
 
-#include <qcoreapplication.h>
-#include <qvariant.h>
+#include <QCoreApplication>
+#include <QVariant>
 #include <QDateTime>
 #include <QThread>
-#include <qsqlerror.h>
-#include <qsqlfield.h>
-#include <qsqlindex.h>
-#include <qsqlquery.h>
-#include <qstringlist.h>
-#include <qvector.h>
-#include <qdebug.h>
-#include <qsqldriverplugin.h>
-
-#if defined Q_OS_WIN
-# include <qt_windows.h>
-#else
-# include <unistd.h>
-#endif
+#include <QSqlError>
+#include <QSqlField>
+#include <QSqlIndex>
+#include <QSqlQuery>
+#include <QStringList>
+#include <QVector>
+#include <QDebug>
 
 #include <sqlite3.h>
 
@@ -98,7 +91,7 @@ static void trace( void* /*arg*/, const char* query )
 class SQLiteDriverPrivate
 {
 public:
-  inline SQLiteDriverPrivate() : access(0) {}
+  inline SQLiteDriverPrivate() : access(nullptr) {}
   sqlite3 *access;
   QList <SQLiteResult *> results;
   bool immediateTransactions = false;
@@ -126,8 +119,8 @@ public:
   QVector<QVariant> firstRow;
 };
 
-SQLiteResultPrivate::SQLiteResultPrivate(SQLiteResult* res) : q(res), access(0),
-  stmt(0), skippedStatus(false), skipRow(false)
+SQLiteResultPrivate::SQLiteResultPrivate(SQLiteResult* res) : q(res), access(nullptr),
+  stmt(nullptr), skippedStatus(false), skipRow(false)
 {
 }
 
@@ -148,7 +141,7 @@ void SQLiteResultPrivate::finalize()
     return;
 
   sqlite3_finalize(stmt);
-  stmt = 0;
+  stmt = nullptr;
 }
 
 void SQLiteResultPrivate::initColumns(bool emptyResultset)
@@ -351,13 +344,8 @@ bool SQLiteResult::prepare(const QString &query)
 
   const void *pzTail = nullptr;
 
-#if (SQLITE_VERSION_NUMBER >= 3003011)
   int res = sqlite3_prepare16_v2(d->access, query.constData(), (query.size() + 1) * sizeof(QChar),
-                                 &d->stmt, &pzTail);
-#else
-  int res = sqlite3_prepare16(d->access, query.constData(), (query.size() + 1) * sizeof(QChar),
-                              &d->stmt, &pzTail);
-#endif
+                               &d->stmt, &pzTail);
 
   if (res != SQLITE_OK) {
 #if defined(SQLITEDRIVER_DEBUG)

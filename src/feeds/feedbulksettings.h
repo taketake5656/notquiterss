@@ -5,6 +5,7 @@
 #include <QList>
 #include <QMap>
 #include <QSqlDatabase>
+#include <QSqlQuery>
 #include <QString>
 #include <QVariant>
 #include <optional>
@@ -26,11 +27,14 @@ struct Changes {
   std::optional<int> images; // Qt check state: 0 off, 1 global, 2 on
   std::optional<int> preloadImages; // -1: global, 0..10: pages
   std::optional<bool> rightToLeft;
+  std::optional<QString> languageOverride; // unset: unchanged, empty: automatic
   std::optional<Columns> columns;
   std::optional<bool> fullText; // JP: feeds_exに保存するので、values()には含めない
 
   QMap<QString, QVariant> values() const;
 };
+
+bool saveLanguageOverride(QSqlQuery &q, int feedId, const QString &tag);
 
 // A single transaction; callers update models/timers only after success.
 bool apply(QSqlDatabase db, const QList<int> &ids, const Changes &changes, QString &error);

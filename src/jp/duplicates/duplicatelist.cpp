@@ -159,7 +159,7 @@ void showMenu(NewsTabWidget *tab, int representative, const QPoint &position)
     const QString feedName = metrics.elidedText(feeds->dataField(feed, "text").toString(), Qt::ElideRight, 160);
     const QString title = entry.title.isEmpty() ? NewsModel::tr("(no title)") : entry.title.simplified();
     QString text = feedName + QStringLiteral("   ") +
-        entry.time.toString(model->formatDate_ + QLatin1Char(' ') + model->formatTime_) + QStringLiteral("   ") +
+        FeedDate::display(entry.time, FeedDate::Display::Both, model->formatDate_, model->formatTime_) + QStringLiteral("   ") +
         metrics.elidedText(title, Qt::ElideRight, 420);
     QAction *action = menu.addAction(feeds->feedIcon(feed), text.replace(QLatin1Char('&'), QLatin1String("&&")));
     action->setData(entry.id);

@@ -73,13 +73,14 @@ class UpdateObject : public FeedReadState
 {
   Q_OBJECT
 public:
-  explicit UpdateObject(QObject *parent = 0);
+  explicit UpdateObject(QObject *parent = nullptr);
   ~UpdateObject();
 
   DatabaseBackup::Result createBackup(DatabaseBackup::Trigger trigger, int cleanOverride);
 
   // Thread-safe: wake a rollback attempt without dispatching SQL-worker events.
   void retryCleanUpRollback();
+  void quitApp(ParseObject &parser);
 
   // Caller holds Database's access lock and supplies its own thread's connection.
   bool flushPolls(QSqlDatabase &db, QString &error);
@@ -110,8 +111,6 @@ public slots:
   void slotMarkAllFeedsOld();
   void saveMemoryDatabase();
   void startCleanUp(bool isShutdown, QStringList feedsIdList, QList<int> foldersIdList);
-  void cleanUpShutdown();
-  void quitApp();
   void retryQuitApp(const QString &fileName = QString(), bool skipCleanup = false);
 
 signals:
@@ -130,7 +129,7 @@ signals:
                         QDateTime date, QString userInfo, QString identity);
   void xmlReadyParse(QByteArray data, int feedId,
                      QDateTime dtReply, QString codecName, QString identity);
-  void setStatusFeed(int feedId, QString identity, QString status, QString updated);
+  void setStatusFeed(int feedId, QString identity, QString status, QString updated, QString lastModified);
   void feedUpdated(int feedId, bool changed, int newCount, bool finish);
   void signalUpdateModel(bool checkFilter = true);
   void signalUpdateNews(int refresh = NewsTabWidget::RefreshInsert);
@@ -147,11 +146,14 @@ private slots:
 
 private:
   QString saveFeedIcon(int feedId, const QByteArray &faviconData, const QString &feedUrl);
+  bool applyBulkArticleChanges(const char *operation, const QString &selectIds,
+                               const QStringList &statements);
   void queueAllFeeds(bool manual);
   void checkScheduledFeeds(bool globalEnabled, int globalIntervalSeconds);
   void announceFeedProgress(int feedId);
   bool cleanUpArticles(bool isShutdown, const QStringList &feedsIdList,
                       const QList<int> &foldersIdList, int &countDeleted, QString &error);
+  void cleanUpShutdown();
   bool rollbackCleanUp(QString &error);
 
   struct PendingPoll {
@@ -167,7 +169,6 @@ private:
   QSet<int> manualFeeds_;
   QList<int> feedIdList_;
   int updateFeedsCount_;
-  bool shutdownPrepared_ = false;
   enum class ShutdownCleanup { NotStarted, TransactionOpen, Finished };
   ShutdownCleanup shutdownCleanup_ = ShutdownCleanup::NotStarted;
   QString shutdownCleanupError_;

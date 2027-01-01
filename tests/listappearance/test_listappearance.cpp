@@ -1,4 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "widgets/appicon.h"
+#include "preferences/fontstyle.h"
+#include "preferences/languagechoices.h"
+#include "preferences/pages/languagefontspage.h"
+#include <QCheckBox>
+#include <QDialog>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMenu>
+#include <QDialogButtonBox>
+#include <QPushButton>
+#include <QTreeWidget>
+#include <QHBoxLayout>
+#include <QTabWidget>
+#include <QStyleOptionComboBox>
+#include <QTextDocument>
+#include <QTextCursor>
 #include "widgets/delegatewithoutfocus.h"
 #include "widgets/listappearance.h"
 #include <QPainter>
@@ -14,6 +31,484 @@ private slots:
   {
     QApplication::setStyle("Fusion");
     qApp->setStyleSheet("#feedsView_::item, #newsView_::item {min-height: 20px;}");
+  }
+
+  void fontStyles()
+  {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString file = dir.filePath("fonts.ini");
+    QFont base("Sans Serif", 11);
+    QFont light = base;
+    light.setWeight(QFont::Light);
+    QVERIFY(!FontStyle::matches(base, light));
+    QFont italic = base;
+    italic.setItalic(true);
+    QVERIFY(!FontStyle::matches(base, italic));
+    light.setItalic(true);
+    light.setStyleName("Light Italic");
+    QVERIFY(!FontStyle::matches(base, light));
+    {
+      QSettings settings(file, QSettings::IniFormat);
+      settings.setValue("style", FontStyle::attributes(light));
+    }
+    QSettings settings(file, QSettings::IniFormat);
+    const auto style = settings.value("style").toStringList();
+    QCOMPARE(style.value(0), QString("Light"));
+    QFont restored = base;
+    FontStyle::apply(restored, style);
+    QVERIFY(FontStyle::matches(restored, light));
+    const QFont unread = FontStyle::unread(restored);
+    QVERIFY(unread.bold() && unread.italic() && unread.styleName().isEmpty());
+    QCOMPARE(restored.weight(), QFont::Light);
+    FontStyle::apply(restored, {});
+    QVERIFY(FontStyle::matches(restored, light));
+  }
+
+  void languageRules()
+  {
+    using namespace LanguageFonts;
+    QFont font("Example", 13);
+    font.setWeight(QFont::Light);
+    font.setItalic(true);
+    Rules rules;
+    rules["ja"][Title] = font;
+    rules["zh-hans"][Text] = font;
+    rules["zh-hant"][List] = font;
+    rules["zh"][Title] = font;
+    rules["zh-tw"][Title] = font;
+    QCOMPARE(match(rules, " JA_jp "), QString("ja"));
+    QCOMPARE(match(rules, "zh-Hans-CN"), QString("zh-hans"));
+    QCOMPARE(match(rules, "zh-CN"), QString("zh-hans"));
+    QCOMPARE(match(rules, "zh-HK"), QString("zh-hant"));
+    QCOMPARE(match(rules, "zh-TW"), QString("zh-tw"));
+    QCOMPARE(match(rules, "zh"), QString("zh"));
+    QVERIFY(match(rules, "de").isEmpty());
+    auto saved = decode(encode(rules));
+    QVERIFY(saved["ja"][Title]);
+    QVERIFY(!saved["ja"][List]);
+    QVERIFY(FontStyle::matches(*saved["ja"][Title], font));
+    rules["sr-latn"][Text] = font;
+    rules["sr-cyrl"][Text] = font;
+    QCOMPARE(match(rules, "sr-RS"), QString("sr-cyrl"));
+    QCOMPARE(match(rules, "sr-Latn-RS"), QString("sr-latn"));
+  }
+
+  void emptyLanguageRules()
+  {
+    using namespace LanguageFonts;
+    Rules rules;
+    rules["ja"][Title] = QFont("Unavailable family", 12);
+    rules["ja-jp"] = {};
+    auto stored = QJsonDocument::fromJson(encode(rules)).object();
+    QVERIFY(!stored.contains("ja-jp"));
+    const QJsonArray empty{QJsonValue::Null, QJsonValue::Null, QJsonValue::Null};
+    stored.insert("ja-jp", empty);
+    stored.insert("zh-hans", empty);
+    const auto restored = decode(QJsonDocument(stored).toJson());
+    QCOMPARE(restored.size(), 1);
+    QCOMPARE(match(restored, "ja-JP"), QString("ja"));
+    const auto rule = restored.value("ja");
+    QVERIFY(rule[Title]);
+    QCOMPARE(rule[Title]->family(), QString("Unavailable family"));
+    QVERIFY(!rule[List] && !rule[Text]);
+    const QJsonObject catalog{{"zh-hans", QJsonObject{{"families", QJsonArray{"Example"}}}}};
+    QVERIFY(suggestions(catalog, restored, {"example"}).contains("zh-hans"));
+  }
+
+  void languagePicker()
+  {
+    using namespace LanguageFonts;
+    Picker picker(nullptr, {"ja-jp"});
+    auto *box = picker.box;
+    QCOMPARE(box->findData("ja"), 0);
+    QVERIFY(box->findData("ja-jp") < 0);
+    QVERIFY(box->findData("ca-es") < 0);
+    QVERIFY(box->findData("ca") >= 0);
+    for (const auto tag : {"zh-hans", "zh-hant", "sr-cyrl", "sr-latn"})
+      QVERIFY(box->findData(tag) >= 0);
+    QVERIFY(LanguageFonts::label("sr-latn") != LanguageFonts::label("sr-cyrl"));
+    QVERIFY(LanguageFonts::label("zh-hans") != LanguageFonts::label("zh-hant"));
+    box->setCurrentIndex(box->findData("sr-latn"));
+    auto *regions = picker.findChild<QCheckBox *>();
+    regions->setChecked(true);
+    QCOMPARE(picker.selected(), QString("sr-latn"));
+    QVERIFY(box->findData("ca-es") >= 0);
+    QVERIFY(box->findData("ja-jp") >= 0);
+    Picker existing(nullptr, {}, "ja-jp");
+    QCOMPARE(existing.selected(), QString("ja-jp"));
+  }
+
+  void feedLanguageSizing()
+  {
+    QDialog dialog;
+    auto *outer = new QVBoxLayout(&dialog);
+    QTabWidget tabs;
+    outer->addWidget(&tabs);
+    tabs.addTab(new QWidget, "General");
+    auto *display = new QWidget;
+    auto *layout = new QHBoxLayout(display);
+    layout->addWidget(new QLabel("Content language:"));
+    auto *box = new LanguageFonts::FeedBox(display);
+    layout->addWidget(box, 1);
+    tabs.addTab(display, "Display");
+    box->initialize({"zh-hant", "sr-latn-rs", "pt-br"}, "en_US", {});
+    QCOMPARE(box->currentText(), QString("Automatic (English, en-US)"));
+    QCOMPARE(box->toolTip(), LanguageFonts::label("en-us"));
+    QVERIFY(box->itemText(box->findData("sr-latn-rs")).endsWith("sr-Latn-RS"));
+    dialog.show();
+    tabs.setCurrentWidget(display);
+    QCoreApplication::processEvents();
+    QStyleOptionComboBox option;
+    option.initFrom(box);
+    option.frame = box->hasFrame();
+    const auto field = box->style()->subControlRect(
+        QStyle::CC_ComboBox, &option, QStyle::SC_ComboBoxEditField, box);
+    for (int i = 0; i < box->count(); ++i)
+      QVERIFY(box->fontMetrics().horizontalAdvance(box->itemText(i)) <= field.width());
+    box->setCurrentIndex(box->findData("zh-hant"));
+    QCOMPARE(box->toolTip(), LanguageFonts::label("zh-hant"));
+    QCOMPARE(box->currentData().toString(), QString("zh-hant"));
+    box->setCurrentIndex(1);
+    QVERIFY(box->toolTip().isEmpty());
+  }
+
+  void bulkLanguageBox()
+  {
+    LanguageFonts::FeedBox box(nullptr);
+    box.initialize({"ja"}, {}, {}, true);
+    QCOMPARE(box.currentIndex(), 0);
+    QVERIFY(!box.currentData().isValid());
+    QVERIFY(box.itemData(1).isValid());
+    QVERIFY(box.itemData(1).toString().isEmpty());
+    QCOMPARE(box.itemData(2).toString(), QString("default"));
+    QVERIFY(box.findData("ja") > 2);
+  }
+
+  void feedLanguageBox()
+  {
+    LanguageFonts::FeedBox box(nullptr);
+    box.initialize({"ja", "zh-hant"}, "en-US", "ca-es");
+    QCOMPARE(box.currentData().toString(), QString("ca-es"));
+    QCOMPARE(box.count(), 8);
+    QVERIFY(box.findData("ja") > 1);
+    QVERIFY(box.findData("en-us") < 0);
+    auto other = [&] {
+      box.setCurrentIndex(box.count() - 1);
+      box.activated(box.currentIndex());
+    };
+    QTimer::singleShot(0, [] {
+      if (auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget()))
+        dialog->reject();
+    });
+    other();
+    QCOMPARE(box.currentData().toString(), QString("ca-es"));
+    QTimer::singleShot(0, [] {
+      if (auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget())) {
+        auto *choice = dialog->findChild<QComboBox *>();
+        choice->setCurrentIndex(choice->findData("de"));
+        dialog->accept();
+      }
+    });
+    other();
+    QCOMPARE(box.currentData().toString(), QString("de"));
+    QCOMPARE(box.currentText(), QString("German"));
+    QCOMPARE(box.toolTip(), LanguageFonts::label("de"));
+    box.initialize({}, "en", {});
+    QCOMPARE(box.count(), 4);
+    QCOMPARE(box.currentIndex(), 0);
+  }
+
+  void suggestedFonts()
+  {
+    using namespace LanguageFonts;
+    QFile file(QFINDTESTDATA("../../resources/embedded/language-fonts.json"));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const auto catalog = QJsonDocument::fromJson(file.readAll()).object();
+    QVERIFY(!catalog.isEmpty());
+    QVERIFY(suggestions(catalog, {}, {}).isEmpty());
+    const QSet<QString> installed = {"yu gothic", "microsoft yahei ui"};
+    const auto offered = suggestions(catalog, {}, installed);
+    QCOMPARE(offered.value("ja"), QString("Yu Gothic"));
+    QCOMPARE(offered.value("zh-hans"), QString("Microsoft YaHei UI"));
+    Rules existing;
+    existing["ja"][List] = QFont("Other");
+    QVERIFY(!suggestions(catalog, existing, installed).contains("ja"));
+    QVERIFY(!available(installed, *existing["ja"][List]));
+    QVERIFY(normalize("<invalid>").isEmpty());
+  }
+
+  void inlineFontSamples()
+  {
+    LanguageFontsPage page([](int role) { return QFont("Sans Serif", 10 + role); }, nullptr);
+    page.initialize({}, {"ja"});
+    bool checked = false;
+    QTimer::singleShot(0, [&] {
+      auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+      if (!dialog) return;
+      QTimer::singleShot(0, dialog, &QDialog::reject);
+      auto *sample = dialog->findChild<QLineEdit *>("fontSample");
+      QVERIFY(sample);
+      const auto text = QStringLiteral("<b>日本語</b> Привет");
+      sample->setText(text);
+      QSet<int> sizes;
+      QList<QLabel *> rows;
+      for (auto *row : dialog->findChildren<QLabel *>()) {
+        if (row->text() != text) continue;
+        QCOMPARE(row->textFormat(), Qt::PlainText);
+        QVERIFY(row->toolTip().contains("Sans Serif"));
+        sizes.insert(row->font().pointSize());
+        rows.append(row);
+      }
+      QCOMPARE(rows.size(), 3);
+      QVERIFY(sizes == QSet<int>({10, 11, 12}));
+      sample->clear();
+      for (auto *row : rows) QCOMPARE(row->text(), row->toolTip());
+      checked = true;
+    });
+    page.findChildren<QPushButton *>().first()->click();
+    QVERIFY(checked);
+    QVERIFY(page.rules().isEmpty());
+  }
+
+  void languageEditor()
+  {
+    LanguageFontsPage page([](int role) { return QFont("Sans Serif", 10 + role); }, nullptr);
+    page.initialize({}, {"ja"});
+    const auto buttons = page.findChildren<QPushButton *>();
+    QCOMPARE(buttons.size(), 4);
+    bool emptyBlocked = false;
+    bool edited = false;
+    QTimer::singleShot(0, [&] {
+      auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+      if (!dialog) return;
+      auto *languages = dialog->findChild<QComboBox *>();
+      languages->setCurrentIndex(languages->findData("ja"));
+      emptyBlocked = !dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->isEnabled();
+      const auto actions = dialog->findChildren<QPushButton *>();
+      for (auto *action : actions)
+        if (action->text() == "Apply article list font to all") action->click();
+      for (auto *action : actions)
+        if (action->text() == "Reset") { action->click(); break; }
+      edited = dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->isEnabled();
+      dialog->accept();
+    });
+    buttons.at(0)->click();
+    QVERIFY(emptyBlocked);
+    QVERIFY(edited);
+    QCOMPARE(page.rules().size(), 1);
+    const auto rule = page.rules().value("ja");
+    QVERIFY(!rule[LanguageFonts::List]);
+    QVERIFY(rule[LanguageFonts::Text]);
+    QCOMPARE(rule[LanguageFonts::Text]->pointSize(), 10);
+    QTimer::singleShot(0, [] {
+      if (auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget())) {
+        for (auto *action : dialog->findChildren<QPushButton *>())
+          if (action->text() == "Reset") action->click();
+        dialog->reject();
+      }
+    });
+    buttons.at(1)->click();
+    QVERIFY(page.rules().value("ja") == rule);
+    buttons.at(2)->click();
+    QVERIFY(page.rules().isEmpty());
+  }
+
+  void copyInheritedFontAlias()
+  {
+    using namespace LanguageFonts;
+    const auto installed = families();
+    QVERIFY(!installed.isEmpty());
+    const QString alias = "Test article list alias";
+    QFont::insertSubstitution(alias, *installed.cbegin());
+    QFont inherited(alias, 11, QFont::Light, true);
+    const QString resolved = QFontInfo(inherited).family();
+    LanguageFontsPage page([&](int) { return inherited; }, nullptr);
+    page.initialize({}, {"ja"});
+    QTimer::singleShot(0, [] {
+      auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+      if (!dialog) return;
+      auto *languages = dialog->findChild<QComboBox *>();
+      languages->setCurrentIndex(languages->findData("ja"));
+      for (auto *action : dialog->findChildren<QPushButton *>())
+        if (action->text() == "Apply article list font to all") action->click();
+      dialog->accept();
+    });
+    page.findChildren<QPushButton *>().first()->click();
+    QFont::removeSubstitutions(alias);
+    QVERIFY(!available(installed, inherited));
+    auto *row = page.findChild<QTreeWidget *>()->topLevelItem(0);
+    QVERIFY(row);
+    const auto rule = decode(encode(page.rules())).value("ja");
+    QFont expected = inherited;
+    expected.setFamily(resolved);
+    for (int i = 0; i < Count; ++i) {
+      QVERIFY(rule[i]);
+      QVERIFY(available(installed, *rule[i]));
+      QVERIFY(FontStyle::matches(*rule[i], expected));
+      QVERIFY(!row->text(i+1).contains("(unavailable)"));
+    }
+  }
+
+  void resetLastLanguageFont()
+  {
+    using namespace LanguageFonts;
+    LanguageFontsPage page([](int) { return QFont("Sans Serif", 10); }, nullptr);
+    Rules rules;
+    rules["ja"][List] = QFont("Sans Serif", 10);
+    page.initialize(rules, {});
+    QTimer::singleShot(0, [] {
+      auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+      if (!dialog) return;
+      for (auto *action : dialog->findChildren<QPushButton *>())
+        if (action->text() == "Reset") action->click();
+      auto *ok = dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok);
+      if (ok->isEnabled()) ok->click();
+      else dialog->reject();
+    });
+    page.findChildren<QPushButton *>().at(1)->click();
+    QVERIFY(page.rules().isEmpty());
+
+    page.initialize(rules, {});
+    page.show();
+    auto *table = page.findChild<QTreeWidget *>();
+    QTimer::singleShot(0, [] {
+      auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+      if (!menu) return;
+      menu->setActiveAction(menu->actions().last());
+      QTest::keyClick(menu, Qt::Key_Return);
+    });
+    table->customContextMenuRequested(QPoint(table->columnViewportPosition(1) + 1, 1));
+    QVERIFY(page.rules().isEmpty());
+    QCOMPARE(table->topLevelItemCount(), 0);
+  }
+
+  void mixedLanguages()
+  {
+    using namespace LanguageFonts;
+    QString css = "td {font-size:9pt;} .title a {font-size:10pt;}";
+    QString body;
+    for (int i = 1; i <= 3; ++i) {
+      QString article = "<table class=\"titleTable\"><tr><td class=\"title\"><a href='x'>Heading%1</a>"
+                        "<a href='y' class='unread'>Unread%1</a></td><td>Date%1</td></tr></table>"
+                        "<table class=\"newsTable\"><tr><td>Body%1</td></tr></table>";
+      Rule rule;
+      if (i < 3) rule[Title] = QFont("Sans Serif", 11 + i, QFont::Light);
+      if (i == 1) rule[Text] = QFont("Sans Serif", 16);
+      styleArticle(article, css, i, rule);
+      body += article.arg(i);
+    }
+    QTextDocument doc;
+    doc.setHtml("<style>" + css + "</style>" + body);
+    QCOMPARE(doc.find("Heading1").charFormat().fontPointSize(), 12.);
+    QCOMPARE(doc.find("Heading2").charFormat().fontPointSize(), 13.);
+    QCOMPARE(doc.find("Heading3").charFormat().fontPointSize(), 10.);
+    QCOMPARE(doc.find("Unread1").charFormat().fontWeight(), int(QFont::Bold));
+    QCOMPARE(doc.find("Heading1").charFormat().fontWeight(), int(QFont::Light));
+    QCOMPARE(doc.find("Date1").charFormat().fontPointSize(), 9.);
+    QCOMPARE(doc.find("Body1").charFormat().fontPointSize(), 16.);
+    QCOMPARE(doc.find("Body2").charFormat().fontPointSize(), 9.);
+  }
+
+  void articleFonts()
+  {
+    QFont body, title;
+    body.setWeight(QFont::Light);
+    body.setItalic(true);
+    title.setWeight(QFont::Medium);
+    QTextDocument doc;
+    doc.setHtml(QStringLiteral("<style>body, td { %1 } .title, .title a { %2 }"
+                               ".title a.unread { font-weight:bold; }</style>"
+                               "<table><tr><td class='title'><a href='x'>Title</a>"
+                               "<a class='unread' href='y'>Unread</a></td></tr>"
+                               "<tr><td>Article</td></tr></table>")
+                .arg(FontStyle::css(body), FontStyle::css(title)));
+    QCOMPARE(doc.find("Article").charFormat().fontWeight(), int(QFont::Light));
+    QVERIFY(doc.find("Article").charFormat().fontItalic());
+    QCOMPARE(doc.find("Title").charFormat().fontWeight(), int(QFont::Medium));
+    QVERIFY(!doc.find("Title").charFormat().fontItalic());
+    QCOMPARE(doc.find("Unread").charFormat().fontWeight(), int(QFont::Bold));
+  }
+
+  void smoothFavicons()
+  {
+    QPixmap source(16, 16);
+    source.fill(Qt::white);
+    QPainter pattern(&source);
+    pattern.fillRect(0, 0, 7, 16, Qt::black);
+    pattern.end();
+    QBuffer png;
+    QVERIFY(png.open(QIODevice::WriteOnly));
+    QVERIFY(source.save(&png, "PNG"));
+
+    const QIcon modelIcon = AppIcon::feedPixmap(source);
+    const QIcon titleIcon = AppIcon::feed(png.data());
+    const QSize small(12, 12);
+    AppIcon::setFaviconSharpening(true);
+    QCOMPARE(AppIcon::pixmap(modelIcon, small, 1).toImage().convertToFormat(QImage::Format_RGB32),
+             source.scaled(small, Qt::KeepAspectRatio, Qt::SmoothTransformation)
+                 .toImage().convertToFormat(QImage::Format_RGB32));
+    for (qreal dpr : {1.0, 1.125, 1.4, 2.0}) {
+      const QSize pixels = source.size() * dpr;
+      const QImage expected = source.scaled(pixels, Qt::KeepAspectRatio, Qt::SmoothTransformation)
+                                  .toImage().convertToFormat(QImage::Format_RGB32);
+      for (const auto &icon : {modelIcon, titleIcon}) {
+        const auto render = [&](bool sharpen) {
+          AppIcon::setFaviconSharpening(sharpen);
+          QImage result(pixels, QImage::Format_RGB32);
+          result.setDevicePixelRatio(dpr);
+          result.fill(Qt::red);
+          QPainter painter(&result);
+          icon.paint(&painter, source.rect());
+          painter.end();
+          result.setDevicePixelRatio(1);
+          return result;
+        };
+        const QImage smooth = render(false);
+        const QImage sharp = render(true);
+        QCOMPARE(smooth, expected);
+        if (dpr < 1.2) {
+          QCOMPARE(sharp, smooth);
+        } else {
+          QVERIFY(sharp != smooth);
+          // The edge should get steeper without creating new light or dark bands.
+          const int y = sharp.height() / 2;
+          for (int x = 1; x < sharp.width(); ++x)
+            QVERIFY(qRed(sharp.pixel(x, y)) >= qRed(sharp.pixel(x - 1, y)));
+        }
+        QCOMPARE(render(false), smooth);
+        QCOMPARE(render(true), sharp);
+      }
+    }
+  }
+
+  void faviconEdgeLimits()
+  {
+    QPixmap source(20, 20);
+    source.fill(Qt::transparent);
+    QPainter painter(&source);
+    painter.fillRect(2, 2, 8, 16, QColor(48, 80, 192));
+    painter.fillRect(10, 2, 8, 16, QColor(208, 80, 64));
+    painter.end();
+    const QIcon icon = AppIcon::feedPixmap(source);
+    AppIcon::setFaviconSharpening(false);
+    const QImage smooth = AppIcon::pixmap(icon, QSize(24, 24), 1).toImage();
+    AppIcon::setFaviconSharpening(true);
+    const QImage sharp = AppIcon::pixmap(icon, QSize(24, 24), 1).toImage();
+    QVERIFY(sharp != smooth);
+    for (int y = 0; y < sharp.height(); ++y) {
+      for (int x = 0; x < sharp.width(); ++x) {
+        const QRgb before = smooth.pixel(x, y), after = sharp.pixel(x, y);
+        QCOMPARE(qAlpha(after), qAlpha(before));
+        if (qAlpha(before) < 255) {
+          QCOMPARE(after, before);
+        } else {
+          QVERIFY(qRed(after) >= 48 && qRed(after) <= 208);
+          QCOMPARE(qGreen(after), 80);
+          QVERIFY(qBlue(after) >= 64 && qBlue(after) <= 192);
+        }
+      }
+    }
   }
 
   void inheritedBrushes()

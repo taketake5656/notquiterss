@@ -257,16 +257,16 @@ void OptionsDialog::acceptDialog()
 
   const bool labels = isPageSaveEligible(PageLabels) && labelsPage_ &&
                       !labelsPage_->modifiedIds().isEmpty();
-  const bool notifications = isPageSaveEligible(PageNotifications) &&
-                             feedsNotifierDlg_ && feedsNotifierDlg_->isLoaded();
+  const auto notifications = isPageSaveEligible(PageNotifications) && feedsNotifierDlg_
+      ? feedsNotifierDlg_->changes() : NotifierFeedsDialog::Changes{};
   const bool passwords = isPageSaveEligible(PagePasswords) && passwordsPage_ && passwordsPage_->hasChanges();
-  if (labels || notifications || passwords) {
+  if (labels || !notifications.isEmpty() || passwords) {
     auto access = DatabaseUi::tryAccess(this);
     if (!access.owns_lock()) return;
     QString error;
     if (!DbTransaction::run(db_, "Save Options", [&](QSqlQuery &q) {
       return (!labels || labelsPage_->apply(db_, q, error)) &&
-             (!notifications || feedsNotifierDlg_->apply(db_, q, error)) &&
+             notifications.apply(q) &&
              (!passwords || passwordsPage_->apply(q));
     }, &error)) {
       access.unlock();
@@ -650,7 +650,7 @@ OptionsDialog::NotificationAppearance OptionsDialog::notificationPreviewAppearan
 {
   if (!isPageCreated(PageFontsColors)) {
     const auto *mainWindow = mainApp->mainWindow();
-    return {mainWindow->notificationFontFamily_, mainWindow->notificationFontSize_,
+    return {mainWindow->notificationFont_,
             mainWindow->notifierTextColor_, mainWindow->notifierBackgroundColor_,
             mainWindow->linkColor_};
   }
@@ -660,7 +660,7 @@ OptionsDialog::NotificationAppearance OptionsDialog::notificationPreviewAppearan
   constexpr int notificationBackgroundColorId = 22;
   constexpr int linkColorId = 6;
   const QFont font = fontsColorsPage_->fontOptionValue(notificationFontRow);
-  return {font.family(), font.pointSize(),
+  return {font,
           fontsColorsPage_->colorOptionValue(notificationTextColorId),
           fontsColorsPage_->colorOptionValue(notificationBackgroundColorId),
           fontsColorsPage_->colorOptionValue(linkColorId)};

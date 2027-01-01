@@ -17,7 +17,6 @@ HEADERS += \
     $$PWD/fulltext/fulltextfetcher.h \
     $$PWD/fulltext/fulltextstore.h \
     $$PWD/imageblock.h \
-    $$PWD/imagefit.h \
     $$PWD/imagehosts.h \
     $$PWD/jpdefaults.h \
     $$PWD/migration/migrationdialog.h \
@@ -27,8 +26,7 @@ HEADERS += \
     $$PWD/webview/feedbody.h \
     $$PWD/webview/verificationdialog.h \
     $$PWD/webview/verificationmark.h \
-    $$PWD/webview/webviewsession.h \
-    $$PWD/wizardbackbutton.h
+    $$PWD/webview/webviewsession.h
 SOURCES += \
     $$PWD/articlestyle.cpp \
     $$PWD/articlestyleoption.cpp \
@@ -46,7 +44,6 @@ SOURCES += \
     $$PWD/fulltext/fulltextfetcher.cpp \
     $$PWD/fulltext/fulltextstore.cpp \
     $$PWD/imageblock.cpp \
-    $$PWD/imagefit.cpp \
     $$PWD/imagehosts.cpp \
     $$PWD/jpdefaults.cpp \
     $$PWD/migration/migrationdialog.cpp \

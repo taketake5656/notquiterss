@@ -242,6 +242,7 @@ MainWindow::MainWindow(QWidget *parent)
 
   createStatusBar();
   createTray();
+  refreshMenuIcons();
 
   loadArticleLayout();
   createTabBarWidget();
@@ -362,6 +363,8 @@ void MainWindow::finishQuitApp()
     optionsDialog_->close();
   }
 
+  if (!isHidden())
+    trayGeometry_ = saveGeometry();
   hide();
   trayIconController_->hide();
   mainApp->showClosingWidget();
@@ -387,7 +390,7 @@ bool MainWindow::eventFilter(QObject *obj, QEvent *event)
   if (obj == this) {
     if (event->type() == QEvent::Show || event->type() == QEvent::Hide ||
         event->type() == QEvent::WindowStateChange)
-      updateTrayWindowActionText();
+      updateTrayWindowAction();
     if (event->type() == QEvent::Hide ||
         (event->type() == QEvent::WindowStateChange && isMinimized()))
       returnFocusAfterLinkTimer_.stop();
@@ -701,12 +704,7 @@ void MainWindow::slotRefreshInfoTray(GlobalFeedStats stats)
     categoriesTree_->topLevelItem(CategoriesTreeWidget::UnreadItem)->setText(4, "");
   else
     categoriesTree_->topLevelItem(CategoriesTreeWidget::UnreadItem)->setText(4, QString("(%1)").arg(unreadCount));
-  QFont font = categoriesTree_->topLevelItem(CategoriesTreeWidget::UnreadItem)->font(0);
-  if (unreadCount)
-    font.setBold(true);
-  else
-    font.setBold(false);
-  categoriesTree_->topLevelItem(CategoriesTreeWidget::UnreadItem)->setFont(0, font);
+  CategoriesTreeWidget::setUnreadFont(categoriesTree_->topLevelItem(CategoriesTreeWidget::UnreadItem), unreadCount > 0);
 
   if (!showTrayIcon_) return;
 

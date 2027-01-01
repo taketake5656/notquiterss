@@ -442,7 +442,7 @@ void MainWindow::slotTabCurrentChanged(int index)
 
   if (widget->type_ == NewsTabWidget::TabTypeFeed) {
     currentNewsTab = widget;
-    currentNewsTab->setSettings(false);
+    currentNewsTab->setSettings(NewsTabWidget::SettingsMode::ActivateTab);
     currentNewsTab->retranslateStrings();
     currentNewsTab->setBrowserPosition();
 
@@ -482,7 +482,7 @@ void MainWindow::slotTabCurrentChanged(int index)
     categoriesTree_->setCurrentItem(treeItems.value(0));
 
     currentNewsTab = widget;
-    currentNewsTab->setSettings(false);
+    currentNewsTab->setSettings(NewsTabWidget::SettingsMode::ActivateTab);
     currentNewsTab->retranslateStrings();
     currentNewsTab->setBrowserPosition();
 
@@ -1006,13 +1006,11 @@ void MainWindow::slotSavePageAs()
   if (plainText) {
     payload = currentNewsTab->articleView_->toPlainText().toUtf8();
   } else {
-    QString html = currentNewsTab->articleView_->exportHtml();
-    QRegularExpression reg("news_descriptions",
-        QRegularExpression::DotMatchesEverythingOption | QRegularExpression::CaseInsensitiveOption);
-    html = html.replace(reg, title.toHtmlEscaped());
-    reg.setPattern(QStringLiteral("<img class=\"%1\"[^>]+>")
-                       .arg(QRegularExpression::escape(ArticleLinks::iconClass())));
-    html = html.remove(reg);
+    QString html = currentNewsTab->articleView_->exportHtml(title);
+    const QRegularExpression iconPattern(
+        QStringLiteral("<img class=\"%1\"[^>]+>").arg(QRegularExpression::escape(ArticleLinks::iconClass())),
+        QRegularExpression::CaseInsensitiveOption);
+    html.remove(iconPattern);
     QTextCodec *codec = QTextCodec::codecForHtml(html.toUtf8(),
                                                  QTextCodec::codecForName("UTF-8"));
     payload = codec ? codec->fromUnicode(html) : html.toUtf8();

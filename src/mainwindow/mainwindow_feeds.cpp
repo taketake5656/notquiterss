@@ -341,11 +341,6 @@ void MainWindow::slotFeedCountsUpdate(FeedCountStruct counts)
       feedsModel_->setData(indexUpdated, counts.updated);
     }
 
-    if (!counts.lastBuildDate.isEmpty()) {
-      QModelIndex indexLastBuildDate = feedsModel_->indexSibling(index, "lastBuildDate");
-      feedsModel_->setData(indexLastBuildDate, counts.lastBuildDate);
-    }
-
     if (!counts.htmlUrl.isEmpty()) {
       QModelIndex indexHtmlUrl = feedsModel_->indexSibling(index, "htmlUrl");
       feedsModel_->setData(indexHtmlUrl, counts.htmlUrl);
@@ -409,7 +404,6 @@ void MainWindow::slotRecountCategoryCounts(CategoryCounts counts)
   const auto &unreadCountList = counts.unreadLabels;
   int allLabelCount = 0;
   int unreadLabelCount = 0;
-  QFont font;
   QTreeWidgetItem *labelTreeItem = categoriesTree_->topLevelItem(CategoriesTreeWidget::LabelsItem);
 
   for (int i = 0; i < labelTreeItem->childCount(); i++) {
@@ -420,12 +414,7 @@ void MainWindow::slotRecountCategoryCounts(CategoryCounts counts)
     else
       countStr = QString("(%1/%2)").arg(unreadCountList[id]).arg(allCountList[id]);
     labelTreeItem->child(i)->setText(4, countStr);
-    font = labelTreeItem->child(i)->font(0);
-    if (unreadCountList[id])
-      font.setBold(true);
-    else
-      font.setBold(false);
-    labelTreeItem->child(i)->setFont(0, font);
+    CategoriesTreeWidget::setUnreadFont(labelTreeItem->child(i), unreadCountList[id] > 0);
 
     unreadLabelCount = unreadLabelCount + unreadCountList[id];
     allLabelCount = allLabelCount + allCountList[id];
@@ -437,12 +426,7 @@ void MainWindow::slotRecountCategoryCounts(CategoryCounts counts)
   else
     countStr = QString("(%1/%2)").arg(unreadStarredCount).arg(allStarredCount);
   categoriesTree_->topLevelItem(CategoriesTreeWidget::StarredItem)->setText(4, countStr);
-  font = categoriesTree_->topLevelItem(CategoriesTreeWidget::StarredItem)->font(0);
-  if (unreadStarredCount)
-    font.setBold(true);
-  else
-    font.setBold(false);
-  categoriesTree_->topLevelItem(CategoriesTreeWidget::StarredItem)->setFont(0, font);
+  CategoriesTreeWidget::setUnreadFont(categoriesTree_->topLevelItem(CategoriesTreeWidget::StarredItem), unreadStarredCount > 0);
 
   if (!deletedCount)
     countStr = "";
@@ -455,12 +439,7 @@ void MainWindow::slotRecountCategoryCounts(CategoryCounts counts)
   else
     countStr = QString("(%1/%2)").arg(unreadLabelCount).arg(allLabelCount);
   categoriesTree_->topLevelItem(CategoriesTreeWidget::LabelsItem)->setText(4, countStr);
-  font = categoriesTree_->topLevelItem(CategoriesTreeWidget::LabelsItem)->font(0);
-  if (unreadLabelCount)
-    font.setBold(true);
-  else
-    font.setBold(false);
-  categoriesTree_->topLevelItem(CategoriesTreeWidget::LabelsItem)->setFont(0, font);
+  CategoriesTreeWidget::setUnreadFont(categoriesTree_->topLevelItem(CategoriesTreeWidget::LabelsItem), unreadLabelCount > 0);
 
   NewsTabWidget *widget = static_cast<NewsTabWidget *>(stackedWidget_->widget(stackedWidget_->currentIndex()));
   if (widget && (widget->type_ > NewsTabWidget::TabTypeFeed) && (widget->type_ < NewsTabWidget::TabTypeDownloads)
@@ -611,7 +590,7 @@ void MainWindow::showFeed(QModelIndex index, bool createTab, int openingAction)
     currentNewsTab->type_ = NewsTabWidget::TabTypeFeed;
     currentNewsTab->feedId_ = feedId;
     currentNewsTab->feedParId_ = feedParId;
-    currentNewsTab->setSettings(true, false);
+    currentNewsTab->setSettings(NewsTabWidget::SettingsMode::ReuseTab);
   }
   statusBarController_->setCountsVisible(index.isValid(), index.isValid());
 
@@ -1017,9 +996,6 @@ void MainWindow::applyFeedsFilter(bool clicked, bool force)
  *---------------------------------------------------------------------------*/
 void MainWindow::markFeedRead()
 {
-  bool openFeed = false;
-  bool isFolder = false;
-
   QModelIndexList indexList = selectedFeedIndexes();
   QList<int> idList;
   for (int i = indexList.count()-1; i >= 0; --i) {
@@ -1037,7 +1013,14 @@ void MainWindow::markFeedRead()
     }
     indexList.removeAt(i);
   }
-  for (int id : std::as_const(idList)) {
+  markFeedsRead(idList);
+}
+
+void MainWindow::markFeedsRead(const QList<int> &ids)
+{
+  bool openFeed = false;
+  bool isFolder = false;
+  for (int id : ids) {
     bool openFeedT = false;
     QModelIndex index = feedsModel_->indexById(id);
     int parentId = feedsModel_->dataField(index, "parentId").toInt();
@@ -1449,7 +1432,7 @@ void MainWindow::slotCategoriesClicked(QTreeWidgetItem *item, int, bool createTa
       currentNewsTab->type_ = tabType;
       currentNewsTab->feedId_ = -1;
       currentNewsTab->feedParId_ = -1;
-      currentNewsTab->setSettings(true, false);
+      currentNewsTab->setSettings(NewsTabWidget::SettingsMode::ReuseTab);
     }
 
     // Set icon and title of current tab
@@ -1542,7 +1525,6 @@ void MainWindow::slotMarkReadCategory(QTreeWidgetItem *item)
   }
   else {
     emit signalMarkReadCategory(type, labelId);
-    recountCategoryCounts();
   }
 }
 

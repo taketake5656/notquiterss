@@ -20,6 +20,7 @@
 #define PARSEOBJECT_H
 
 #include <QtSql>
+#include <optional>
 #include <QDateTime>
 #include <QDomDocument>
 #include <QQueue>
@@ -65,7 +66,6 @@ struct FeedCountStruct{
   int newCount;
   int undeleteCount;
   QString updated;
-  QString lastBuildDate;
   QString htmlUrl;
   QString xmlUrl;
   QString title;
@@ -77,10 +77,11 @@ class ParseObject : public QObject
 {
   Q_OBJECT
 public:
-  explicit ParseObject(QObject *parent = 0);
+  explicit ParseObject(QObject *parent = nullptr);
   ~ParseObject();
 
   void setDatabase(const QSqlDatabase &database);
+  void finishPending();
 
 public slots:
   void setArticleSettings(bool markIdenticalNewsRead, bool avoidOldNews, QDate avoidedOldNewsDate);
@@ -91,8 +92,7 @@ public slots:
   void runUserFilter(int feedId, int filterId = -1);
 
 signals:
-  void signalReadyParse(const QByteArray &xml, const int &feedId,
-                        const QDateTime &dtReply, const QString &codecName, const QString &identity);
+  void languageUpdated(int feedId, QString identity, QString language);
   void signalFinishUpdate(int feedId, bool changed, int newCount, QString status);
   void signalUserFilterApplied(int feedId);
   void feedCountsUpdate(FeedCountStruct counts);
@@ -101,27 +101,30 @@ signals:
 
 private slots:
   void getQueuedXml();
+
+private:
+  void parseNextXml();
   void slotParse(const QByteArray &xmlData, const int &feedId,
                  const QDateTime &dtReply, const QString &codecName, const QString &identity);
 
-private:
   struct FilterEffects {
     QList<QPair<int, QString>> colors;
     QString sound;
     bool playSound = false;
   };
   struct UpdateEffects {
+    std::optional<QString> language;
     QList<FeedCountStruct> counts;
     QList<FilterEffects> filters;
   };
   bool storeFeed(const QDomDocument &doc, int feedId, int &newCount, UpdateEffects &effects,
-                 const QString &identity);
+                 const QString &identity, const QDateTime &lastModified);
   void applyUserFilter(int feedId, int filterId, UpdateEffects &effects,
                        qint64 firstNewsId = -1, qint64 lastNewsId = -1);
   bool checkQuery(bool success, const QSqlQuery &query);
   void publishEffects(const UpdateEffects &effects);
-  void parseAtom(const QString &feedUrl, const QDomDocument &doc);
-  void parseRss(const QString &feedUrl, const QDomDocument &doc);
+  void parseAtom(const QString &feedUrl, const QDomDocument &doc, const QString &language);
+  void parseRss(const QString &feedUrl, const QDomDocument &doc, const QString &language);
   bool updateFeedMetadata(const FeedItemStruct &feedItem, bool includeAuthorDetails);
   void parseAtomAuthor(const QDomNode &parent, QString &author,
                        QString &authorUri, QString &authorEmail);
@@ -136,10 +139,11 @@ private:
   QString getCommunity(const QDomNode &nodeContent);
   QString parseDate(const QString &dateString, const QString &urlString);
   int recountFeedCounts(int feedId, const QString &feedUrl,
-                        const QString &updated, const QString &lastBuildDate, UpdateEffects &effects);
+                        const QString &updated, UpdateEffects &effects);
 
   QSqlDatabase db_;
   QSqlError sqlError_;
+  bool stopping_ = false;
   QTimer *parseTimer_;
   QMutex mutex_;
   struct PendingXml {
@@ -172,7 +176,6 @@ private:
   QHash<QString, QSet<int>> titleIndex_;
   QHash<QString, QSet<int>> publishedIndex_;
 
-  QDateTime lastBuildDate_;
   QDateTime retentionCutoff_;
 
 };

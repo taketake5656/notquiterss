@@ -18,9 +18,11 @@
 * ============================================================ */
 /*This file is prepared for Doxygen automatic documentation generation.*/
 #include "network/feedurl.h"
+#include "preferences/languagechoices.h"
 #include "widgets/appicon.h"
 #include "widgets/textcolors.h"
 #include "feedpropertiesdialog.h"
+#include <QFormLayout>
 #include "articles/rendering/articlecontent.h"
 #include "app/mainapplication.h"
 #include "feedselectiontree.h"
@@ -29,7 +31,7 @@
 #include "widgets/reorderabletreecontroller.h"
 #include "jp/fulltext/fulltext.h" // JP:
 
-#include <QTimer>
+#include <QDateEdit>
 #include <QTextBlockFormat>
 #include <QTextCharFormat>
 #include <QTextDocument>
@@ -63,9 +65,8 @@ FeedPropertiesDialog::FeedPropertiesDialog(bool isFeed, QWidget *parent, bool bu
                    Qt::WindowSystemMenuHint | Qt::WindowMaximizeButtonHint | Qt::WindowCloseButtonHint);
     bulkState_ = new QComboBox(this);
     bulkState_->addItems({tr("Enabled"), tr("Disabled")});
-    layoutDirection_ = new QCheckBox(tr("Right-to-left layout"));
     bulkEditors_ << bulkState_ << createUpdateSchedule() << createImageEditor()
-                 << createImagePreloadEditor() << layoutDirection_ << createColumnsTab()
+                 << createImagePreloadEditor() << createTextEditor() << createColumnsTab()
                  << createFaviconUpdateEditor();
     auto *splitter = new QSplitter(this);
 //    auto *actions = new QGroupBox(tr("Action to apply"));
@@ -76,7 +77,7 @@ FeedPropertiesDialog::FeedPropertiesDialog(bool isFeed, QWidget *parent, bool bu
     bulkAction_->addItems({tr("Choose an action..."), tr("Enable/disable"),
                           tr("Update schedule"), tr("Image loading"),
                           tr("Article image preloading"),
-                          tr("Text direction"), tr("Columns and sorting"),
+                          tr("Text properties"), tr("Columns and sorting"),
                           tr("Update favicons")});
     actionsLayout->addWidget(bulkAction_);
     auto *pages = new QStackedWidget();
@@ -121,10 +122,14 @@ FeedPropertiesDialog::FeedPropertiesDialog(bool isFeed, QWidget *parent, bool bu
     bulkResult_->setWordWrap(true);
     pageLayout->addWidget(bulkResult_);
     connect(bulkAction_, QOverload<int>::of(&QComboBox::currentIndexChanged), pages, &QStackedWidget::setCurrentIndex);
-    connect(bulkAction_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this] {
+    const auto actionChanged = [this] {
       bulkResult_->clear();
       updateBulkApplyButton();
-    });
+    };
+    const auto indexChanged = QOverload<int>::of(&QComboBox::currentIndexChanged);
+    connect(bulkAction_, indexChanged, this, actionChanged);
+    connect(textDirection_, indexChanged, this, actionChanged);
+    connect(languageBox_, indexChanged, this, actionChanged);
     connect(bulkTargets_, &QTreeWidget::itemChanged, this, [this](QTreeWidgetItem *item, int column) {
       if (column != 0) return;
       FeedSelectionTree::updateChecks(bulkTargets_, item);
@@ -240,38 +245,20 @@ QWidget *FeedPropertiesDialog::createGeneralTab()
     b.check(displayOnStartup, tr("Display in new tab on startup"));
     b.check(duplicateNewsMode_, tr("Automatically delete duplicate articles"));
     b.spacing(15);
-    b.check(addSingleNewsAnyDateOn_, tr("Add articles regardless of publication date"));
-
-    b.group(avoidedOldSingleNewsDateOn_,
-            tr("Do not add articles published before this date to the database:"),
-            true, [this](OptionsPageBuilder &grp) {
-      avoidedOldSingleNewsDate_ = new QCalendarWidget();
-      avoidedOldSingleNewsDate_->setSelectedDate(QDate::currentDate());
-      avoidedOldSingleNewsDate_->setVerticalHeaderFormat(QCalendarWidget::NoVerticalHeader);
-      avoidedOldSingleNewsDate_->setHorizontalHeaderFormat(QCalendarWidget::SingleLetterDayNames);
-      avoidedOldSingleNewsDate_->ensurePolished();
-      avoidedOldSingleNewsDate_->setMinimumHeight(avoidedOldSingleNewsDate_->sizeHint().height() + 12);
-      avoidedOldSingleNewsDate_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
-      grp.addWidget(avoidedOldSingleNewsDate_);
-      grp.stretch();
-    }, Qt::Horizontal, QMargins(5, 5, 5, 5));
-    // JP: カレンダーは、この設定がオンのときだけ表示する
-    connect(avoidedOldSingleNewsDateOn_, &QGroupBox::toggled, this, [this](bool on) {
-      avoidedOldSingleNewsDate_->setVisible(on);
-      if (!isVisible()) return;
-      const int delta = avoidedOldSingleNewsDate_->minimumHeight();
-      QTimer::singleShot(0, this, [this, on, delta] {
-        resize(width(), height() + (on ? delta : -delta));
-      });
+    auto *publicationDate = b.group(tr("Publication date"), [this](OptionsPageBuilder &group) {
+      group.radio(anyPublicationDate_, tr("Add articles regardless of publication date"));
+      group.radio(useGlobalPublicationDate_, QString());
+      group.row([this, &group](OptionsRowBuilder &row) {
+        usePublicationCutoff_ = new QRadioButton(tr("Ignore articles published before"), group.container());
+        row.addWidget(usePublicationCutoff_);
+        publicationCutoff_ = new QDateEdit(group.container());
+        publicationCutoff_->setCalendarPopup(true);
+        row.addWidget(publicationCutoff_);
+        OptionsPageBuilder::bindEnabled(usePublicationCutoff_, {publicationCutoff_});
+      }, QMargins(0, 0, 0, 0));
     });
-    avoidedOldSingleNewsDateOn_->setChecked(false);
-
     b.stretch();
 
-    connect(addSingleNewsAnyDateOn_, &QAbstractButton::toggled,
-            this, &FeedPropertiesDialog::setGroupBoxCheckboxState);
-    connect(addSingleNewsAnyDateOn_, &QAbstractButton::toggled,
-            avoidedOldSingleNewsDateOn_, &QWidget::setDisabled);
     connect(loadTitleButton, &QAbstractButton::clicked, this, &FeedPropertiesDialog::setDefaultTitle);
     connect(selectIconButton_, &QAbstractButton::clicked, this, &FeedPropertiesDialog::selectIcon);
     connect(selectIconMenu->actions().at(0), &QAction::triggered, this, &FeedPropertiesDialog::loadDefaultIcon);
@@ -283,8 +270,7 @@ QWidget *FeedPropertiesDialog::createGeneralTab()
       for (QWidget *w : std::initializer_list<QWidget *>{
                displayOnStartup, loadTitleButton, selectIconButton_,
                labelURLCapt, editURL, labelHomepageCapt, labelHomepage, starredOn_,
-               duplicateNewsMode_, addSingleNewsAnyDateOn_, avoidedOldSingleNewsDateOn_,
-               avoidedOldSingleNewsDate_}) {
+               duplicateNewsMode_, publicationDate}) {
         w->hide();
       }
     }
@@ -305,7 +291,7 @@ QWidget *FeedPropertiesDialog::createDisplayTab()
             imagePreload, [imagePreload](int index) {
       imagePreload->setEnabled(index != 0);
     });
-    b.check(layoutDirection_, tr("Right-to-left layout"));
+    b.addWidget(createTextEditor());
     b.stretch();
   });
 }
@@ -528,14 +514,11 @@ FEED_PROPERTIES FeedPropertiesDialog::getFeedProperties()
   feedProperties.display.useGlobalPreload = useGlobalPreload_->isChecked();
   feedProperties.display.preloadPages = preloadPages_->value();
   feedProperties.general.duplicateNewsMode = duplicateNewsMode_->isChecked();
-  feedProperties.display.layoutDirection = layoutDirection_->isChecked();
-  feedProperties.general.addSingleNewsAnyDateOn = addSingleNewsAnyDateOn_->isChecked();
-  feedProperties.general.avoidedOldSingleNewsDateOn = avoidedOldSingleNewsDateOn_->isChecked();
-  if (!avoidedOldSingleNewsDate_->selectedDate().isNull() && avoidedOldSingleNewsDate_->selectedDate().isValid()) {
-    feedProperties.general.avoidedOldSingleNewsDate = avoidedOldSingleNewsDate_->selectedDate();
-  } else {
-    feedProperties.general.avoidedOldSingleNewsDate = QDate::currentDate();
-  }
+  if (languageBox_) feedProperties.display.languageOverride = languageBox_->currentData().toString();
+  feedProperties.display.layoutDirection = textDirection_->currentData().toInt();
+  feedProperties.general.addSingleNewsAnyDateOn = anyPublicationDate_->isChecked();
+  feedProperties.general.avoidedOldSingleNewsDateOn = usePublicationCutoff_->isChecked();
+  feedProperties.general.avoidedOldSingleNewsDate = publicationCutoff_->date();
 
   feedProperties.column.columns.clear();
   for (int i = 0; i < columnsTree_->topLevelItemCount(); ++i) {
@@ -581,9 +564,19 @@ void FeedPropertiesDialog::setFeedProperties(FEED_PROPERTIES properties)
     starredOn_->setChecked(feedProperties.general.starred);
     duplicateNewsMode_->setChecked(feedProperties.general.duplicateNewsMode);
 
-    addSingleNewsAnyDateOn_->setChecked(feedProperties.general.addSingleNewsAnyDateOn);
-    avoidedOldSingleNewsDateOn_->setChecked(feedProperties.general.avoidedOldSingleNewsDateOn);
-    avoidedOldSingleNewsDate_->setSelectedDate(feedProperties.general.avoidedOldSingleNewsDate);
+    const QDate global = feedProperties.general.globalPublicationCutoff;
+    useGlobalPublicationDate_->setText(tr("Use global settings (%1)").arg(
+        global.isValid() ? tr("ignore articles before %1").arg(locale().toString(global, QLocale::ShortFormat))
+                         : tr("no date restriction")));
+    const QDate cutoff = feedProperties.general.avoidedOldSingleNewsDate;
+    publicationCutoff_->setDate(cutoff.isValid() ? cutoff : QDate::currentDate());
+    // Match the parser's precedence even if both legacy flags are set.
+    if (feedProperties.general.addSingleNewsAnyDateOn)
+      anyPublicationDate_->setChecked(true);
+    else if (feedProperties.general.avoidedOldSingleNewsDateOn)
+      usePublicationCutoff_->setChecked(true);
+    else
+      useGlobalPublicationDate_->setChecked(true);
   }
 
   imagePolicy_->setCurrentIndex(feedProperties.display.displayEmbeddedImages);
@@ -594,7 +587,11 @@ void FeedPropertiesDialog::setFeedProperties(FEED_PROPERTIES properties)
   preloadPages_->setValue(feedProperties.display.preloadPages);
   if (!bulk_)
     imagePreloadGroup_->setEnabled(feedProperties.display.displayEmbeddedImages != 0);
-  layoutDirection_->setChecked(feedProperties.display.layoutDirection);
+  if (languageBox_)
+    languageBox_->initialize(feedProperties.display.configuredLanguages,
+                             feedProperties.display.detectedLanguage,
+                             feedProperties.display.languageOverride, bulk_);
+  textDirection_->setCurrentIndex(!bulk_ && feedProperties.display.layoutDirection ? 1 : 0);
 
   columnsTree_->clear();
   for (int i = 0; i < feedProperties.column.columns.count(); ++i) {
@@ -689,15 +686,6 @@ void FeedPropertiesDialog::defaultColumns()
   sortOrderBox_->setCurrentIndex(feedProperties.columnDefault.sortType);
 }
 //------------------------------------------------------------------------------
-void FeedPropertiesDialog::setGroupBoxCheckboxState(bool _on)
-{
-  if (_on) {
-    avoidedOldSingleNewsDateOn_->setChecked(false);
-  } else {
-    avoidedOldSingleNewsDateOn_->setChecked(true);
-  }
-}
-
 bool FeedPropertiesDialog::loadBulkTargets(QSqlDatabase db, bool defaultIcons, QString &error)
 {
   const bool ok = FeedSelectionTree::populate(bulkTargets_, db, defaultIcons, tr("All feeds"), -1, error);
@@ -721,8 +709,10 @@ void FeedPropertiesDialog::updateBulkApplyButton()
   bulkScope_->setText(tr("%1 feeds selected. Only the displayed action will be applied. Folder settings will not change.").arg(count));
   const int action = bulkAction_->currentIndex();
   const bool isFaviconAction = (action == 7);
+  const bool hasChanges = action != 5 || textDirection_->currentData().isValid() ||
+                          languageBox_->currentData().isValid();
   if (auto *apply = buttonBox->button(QDialogButtonBox::Apply))
-    apply->setEnabled(!faviconUpdateRunning_ && count > 0 && action > 0 && !isFaviconAction);
+    apply->setEnabled(!faviconUpdateRunning_ && count > 0 && action > 0 && !isFaviconAction && hasChanges);
   if (auto *close = buttonBox->button(QDialogButtonBox::Close))
     close->setEnabled(!faviconUpdateRunning_);
   if (faviconActionButton_)
@@ -909,7 +899,10 @@ FeedBulkSettings::Changes FeedPropertiesDialog::bulkChanges()
     changes.preloadImages = useGlobalPreload_->isChecked() ? -1 : preloadPages_->value();
     break;
   case 5:
-    changes.rightToLeft = layoutDirection_->isChecked();
+    if (textDirection_->currentData().isValid())
+      changes.rightToLeft = textDirection_->currentData().toBool();
+    if (languageBox_->currentData().isValid())
+      changes.languageOverride = languageBox_->currentData().toString();
     break;
   case 6:
     changes.columns = columnSettings();
@@ -951,6 +944,24 @@ QWidget *FeedPropertiesDialog::createImageEditor()
   b.comboRow(imagePolicy_, tr("Load images:"),
              {tr("Never"), tr("Use global settings"), tr("Always")});
   return imageEditor;
+}
+
+QWidget *FeedPropertiesDialog::createTextEditor()
+{
+  auto *editor = new QWidget();
+  auto *form = new QFormLayout(editor);
+  form->setContentsMargins(0, 0, 0, 0);
+  form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+  textDirection_ = new QComboBox(editor);
+  if (bulk_) textDirection_->addItem(tr("Leave unchanged"));
+  textDirection_->addItem(tr("Left-to-right"), 0);
+  textDirection_->addItem(tr("Right-to-left"), 1);
+  form->addRow(tr("Text direction:"), textDirection_);
+  if (isFeed_ || bulk_) {
+    languageBox_ = new LanguageFonts::FeedBox(editor);
+    form->addRow(tr("Content language:"), languageBox_);
+  }
+  return editor;
 }
 
 QGroupBox *FeedPropertiesDialog::createImagePreloadEditor()

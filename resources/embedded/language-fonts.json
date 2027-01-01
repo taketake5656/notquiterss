@@ -1,0 +1,17 @@
+{
+  "ja": {
+    "families": ["Yu Gothic UI", "Yu Gothic", "Hiragino Sans", "Noto Sans CJK JP", "Noto Sans JP"]
+  },
+  "zh-hans": {
+    "families": ["Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC"]
+  },
+  "zh-hant": {
+    "families": ["Microsoft JhengHei UI", "PingFang TC", "Noto Sans CJK TC", "Noto Sans TC"]
+  },
+  "ko": {
+    "families": ["Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR"]
+  },
+  "ar": {
+    "families": ["Noto Naskh Arabic", "Geeza Pro", "Tahoma"]
+  }
+}

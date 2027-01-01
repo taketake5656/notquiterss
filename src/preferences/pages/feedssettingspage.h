@@ -35,6 +35,7 @@ public:
                     QVector<OptionSearchEntry> *searchEntries = nullptr,
                     int pageIndex = -1);
 
+  static QString formatPattern(const QComboBox *combo);
   void initCleanupTracking();
   void onPageEntered();
   void setOpeningFeed(int action);
@@ -48,6 +49,7 @@ public:
   QRadioButton *positionLastNews_ = nullptr;
   QRadioButton *positionFirstNews_ = nullptr;
   QRadioButton *positionUnreadNews_ = nullptr;
+  QComboBox *feedDoubleClickAction_ = nullptr;
   QCheckBox *openArticleOnFeedSelection_ = nullptr;
   QRadioButton *nottoOpenNews_ = nullptr;
 

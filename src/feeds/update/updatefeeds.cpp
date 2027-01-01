@@ -25,7 +25,6 @@
 #include "feeds/opml/opmlinput.h"
 #include "feeds/feedcounters.h"
 #include "feeds/feedhealth.h"
-#include <QTextCodec>
 #include "updatefeeds.h"
 #include "feeddate.h"
 #include "feeds/addfeedwizard.h"
@@ -215,13 +214,16 @@ UpdateFeeds::UpdateFeeds(QObject *parent, bool addFeed)
       feedWindow->feedsModelReload();
     }, Qt::BlockingQueuedConnection);
 
+    // Both objects live on the SQL thread. Enqueue the XML before a queued
+    // quit can overtake this reply. The parser still processes it on its timer.
     connect(updateObject_, &UpdateObject::xmlReadyParse,
-            parseObject_, &ParseObject::parseTrackedXml, Qt::QueuedConnection);
+            parseObject_, &ParseObject::parseTrackedXml);
     connect(parseObject_, &ParseObject::signalFinishUpdate,
             updateObject_, &UpdateObject::finishUpdate);
     connect(updateObject_, &UpdateObject::feedUpdated, feedWindow, &MainWindow::slotUpdateFeed);
     connect(updateObject_, &UpdateObject::setStatusFeed, feedWindow,
-            [feedWindow](int id, const QString &identity, const QString &status, const QString &updated) {
+            [feedWindow](int id, const QString &identity, const QString &status,
+                         const QString &updated, const QString &lastModified) {
       auto *model = feedWindow->feedsModel_;
       const QModelIndex index = model->indexById(id);
       if (!index.isValid()) return;
@@ -233,10 +235,24 @@ UpdateFeeds::UpdateFeeds(QObject *parent, bool addFeed)
       }
       if (!updated.isEmpty())
         model->setData(model->indexSibling(index, "updated"), updated);
+      // Manual updates read this field from the model, even after a poll
+      // that cleared Last-Modified without adding articles.
+      if (model->dataField(index, "lastBuildDate").toString() != lastModified)
+        model->setData(model->indexSibling(index, "lastBuildDate"), lastModified);
       feedWindow->setStatusFeed(id, status);
     });
 
     qRegisterMetaType<FeedCountStruct>("FeedCountStruct");
+    connect(parseObject_, &ParseObject::languageUpdated, feedWindow,
+            [feedWindow](int id, const QString &identity, const QString &language) {
+      auto *model = feedWindow->feedsModel_;
+      const auto index = model->indexById(id);
+      if (!index.isValid() || (!identity.isEmpty() &&
+          identity != updateIdentity(id, model->dataField(index, "xmlUrl").toString(),
+                                     model->dataField(index, "created").toString()))) return;
+      if (model->dataField(index, "language").toString() != language)
+        model->setData(model->indexSibling(index, "language"), language);
+    });
     connect(parseObject_, &ParseObject::feedCountsUpdate, feedWindow, &MainWindow::slotFeedCountsUpdate);
 
     connect(parseObject_, &ParseObject::signalPlaySound, feedWindow, &MainWindow::slotPlaySound);
@@ -299,7 +315,9 @@ UpdateFeeds::UpdateFeeds(QObject *parent, bool addFeed)
     connect(feedWindow, &MainWindow::signalIconFeedReady, updateObject_, &UpdateObject::slotIconSave);
     connect(updateObject_, &UpdateObject::signalIconUpdate, feedWindow, &MainWindow::slotIconFeedUpdate);
 
-    connect(feedWindow, &MainWindow::signalQuitApp, updateObject_, &UpdateObject::quitApp);
+    connect(feedWindow, &MainWindow::signalQuitApp, updateObject_, [sqlContext] {
+      sqlContext->updater->quitApp(*sqlContext->parser);
+    });
     connect(this, &UpdateFeeds::signalSaveMemoryDatabase, updateObject_, &UpdateObject::saveMemoryDatabase);
 
     faviconObject_->moveToThread(getFaviconThread_);
@@ -351,7 +369,6 @@ void UpdateFeeds::disconnectObjects()
     // results before the SQL worker flushes them on exit.
     disconnect(parseObject_, &ParseObject::signalUserFilterApplied, updateObject_, nullptr);
     updateObject_->disconnect(updateObject_);
-    updateObject_->disconnect(parseObject_);
     updateObject_->disconnect(requestFeed_);
     requestFeed_->disconnect(updateObject_);
     updateObject_->disconnect(parent());
@@ -608,6 +625,7 @@ void UpdateObject::slotGetAllFeeds()
 
 void UpdateObject::queueAllFeeds(bool manual)
 {
+  if (shutdownPrepared_) return;
   auto databaseAccess = Database::backgroundAccess();
   QSqlQuery q(db_);
   q.exec("SELECT id, xmlUrl, lastBuildDate, authentication FROM feeds WHERE xmlUrl!='' AND disableUpdate=0");
@@ -625,6 +643,7 @@ void UpdateObject::queueAllFeeds(bool manual)
  *---------------------------------------------------------------------------*/
 void UpdateObject::slotImportFeeds(const QString &xmlData, bool upgradeHttp)
 {
+  if (shutdownPrepared_) return;
   auto reportFailure = [this](const QString &error) {
     emit signalMessageStatusBar(error, 5000);
     emit importFinished(false);
@@ -686,6 +705,7 @@ void UpdateObject::announceFeedProgress(int feedId)
 bool UpdateObject::addFeedInQueue(int feedId, const QString &feedUrl,
                                   const QDateTime &date, int auth, bool manual, bool force)
 {
+  if (shutdownPrepared_) return false;
   auto databaseAccess = Database::backgroundAccess();
   QSqlQuery enabledQuery(db_);
   enabledQuery.prepare("SELECT disableUpdate, xmlUrl, created FROM feeds WHERE id = ?");
@@ -731,6 +751,7 @@ void UpdateObject::getUrlDone(int result, int feedId, QString feedUrlStr,
                               QString error, QByteArray data, QDateTime dtReply,
                               QString codecName)
 {
+  if (shutdownPrepared_) return;
   qDebug() << "getUrl result = " << result << "error: " << error << "url: " << LogFile::urlForLog(QUrl(feedUrlStr));
 
   // Stop also cancels requests still waiting in the queue. Apply the ordinary
@@ -782,8 +803,8 @@ void UpdateObject::finishUpdate(int feedId, bool changed, int newCount, QString 
 
   const bool manual = manualFeeds_.remove(feedId) != 0;
   QSqlQuery q(db_);
-  QString finalStatus, updated;
-  const bool prepared = q.prepare("SELECT status, xmlUrl, created FROM feeds WHERE id=?");
+  QString finalStatus, updated, lastModified;
+  const bool prepared = q.prepare("SELECT status, xmlUrl, created, lastBuildDate FROM feeds WHERE id=?");
   if (prepared) q.addBindValue(feedId);
   if (!prepared || !q.exec() || !q.next()) {
     if (q.lastError().isValid())
@@ -792,6 +813,7 @@ void UpdateObject::finishUpdate(int feedId, bool changed, int newCount, QString 
              queuedIdentity == updateIdentity(feedId, q.value(1).toString(), q.value(2).toString())) {
     auto &poll = pendingPoll(feedId, queuedIdentity);
     const QString previous = poll.status.isEmpty() ? q.value(0).toString() : poll.status;
+    lastModified = q.value(3).toString();
     q.finish();
     const auto now = QDateTime::currentDateTimeUtc();
     const bool success = status == "0";
@@ -817,7 +839,7 @@ void UpdateObject::finishUpdate(int feedId, bool changed, int newCount, QString 
     updated = FeedDate::stored(poll.success);
   }
   if (!shutdownPrepared_)
-    emit setStatusFeed(feedId, queuedIdentity, finalStatus, updated);
+    emit setStatusFeed(feedId, queuedIdentity, finalStatus, updated, lastModified);
 
   emit feedProgressFinished(feedId);
   emit feedUpdated(feedId, changed, newCount, finish);
@@ -827,6 +849,7 @@ void UpdateObject::finishUpdate(int feedId, bool changed, int newCount, QString 
  *---------------------------------------------------------------------------*/
 void UpdateObject::slotNextUpdateFeed(bool finish)
 {
+  if (shutdownPrepared_) return;
   if (!updateModelTimer_->isActive()) {
     if (finish)
       updateModelTimer_->start(UPDATE_INTERVAL_MIN);
@@ -837,6 +860,7 @@ void UpdateObject::slotNextUpdateFeed(bool finish)
 
 void UpdateObject::slotMarkFeedRead(int id, bool isFolder, bool openFeed)
 {
+  if (shutdownPrepared_) return;
   auto databaseAccess = Database::backgroundAccess();
   QString error;
   if (!DbTransaction::run(db_, "Mark articles read", [&](QSqlQuery &q) {
@@ -864,36 +888,47 @@ void UpdateObject::slotUpdateStatus(int feedId, bool changed)
   slotRefreshInfoTray();
 }
 
-static bool collectUnreadFeedIds(QSqlQuery &q, QList<int> &ids)
+bool UpdateObject::applyBulkArticleChanges(const char *operation, const QString &selectIds,
+                                           const QStringList &statements)
 {
-  if (!q.exec(QStringLiteral("SELECT id FROM feeds WHERE unread!=0"))) return false;
-  while (q.next()) ids.append(q.value(0).toInt());
-  return !q.lastError().isValid();
+  if (shutdownPrepared_) return false;
+  auto databaseAccess = Database::backgroundAccess();
+  QList<FeedCountStruct> updates;
+  QString error;
+  if (!DbTransaction::run(db_, operation, [&](QSqlQuery &q) {
+    // Capture the scope before changing the flags used to select articles.
+    QList<int> ids;
+    q.setForwardOnly(true);
+    if (!q.exec(selectIds)) return false;
+    while (q.next()) ids.append(q.value(0).toInt());
+    if (q.lastError().isValid()) return false;
+    q.finish();
+    // The IDs only scope the feed recount. Even with no unread or new
+    // articles, Mark All Read must still advance read=1 to read=2.
+    for (const auto &sql : statements) {
+      if (!q.exec(sql)) return false;
+      q.finish();
+    }
+    return recountFeeds(std::move(ids), updates, error);
+  }, &error)) return false;
+
+  publishCounts(updates);
+  slotRefreshInfoTray();
+  return true;
 }
 
 void UpdateObject::slotMarkAllFeedsRead()
 {
-  auto databaseAccess = Database::backgroundAccess();
-  QList<int> idList;
-  if (!DbTransaction::run(db_, "Mark all feeds read", [&](QSqlQuery &q) {
-    return q.exec(QStringLiteral("UPDATE news SET read=2 WHERE read!=2 AND deleted==0")) &&
-           q.exec(QStringLiteral("UPDATE news SET new=0 WHERE new==1 AND deleted==0")) &&
-           collectUnreadFeedIds(q, idList);
-  })) return;
-
-  // Feed recounts start their own transactions.
-  for (int id : std::as_const(idList))
-    slotRecountFeedCounts(id);
-  slotRecountCategoryCounts();
-
-  slotRefreshInfoTray();
-
+  if (!applyBulkArticleChanges("Mark all feeds read",
+          QStringLiteral("SELECT id FROM feeds WHERE xmlUrl!='' AND (unread!=0 OR newCount!=0)"),
+          {QStringLiteral("UPDATE news SET read=2 WHERE read!=2 AND deleted=0"),
+           QStringLiteral("UPDATE news SET new=0 WHERE new=1 AND deleted=0")})) return;
+  emit requestCategoryCounts();
   emit signalMarkAllFeedsRead();
 }
 
 void UpdateObject::slotMarkReadCategory(int type, int idLabel)
 {
-  auto databaseAccess = Database::backgroundAccess();
   QString qStr;
   switch (type) {
   case NewsTabWidget::TabTypeUnread:
@@ -910,25 +945,24 @@ void UpdateObject::slotMarkReadCategory(int type, int idLabel)
       qStr = QString("feedId > 0 AND deleted = 0 AND label!='' AND label!=','");
     }
     break;
+  default:
+    return;
   }
 
-  QList<int> idList;
-  if (!DbTransaction::run(db_, "Mark category read", [&](QSqlQuery &q) {
-    return q.exec(QStringLiteral("UPDATE news SET read=1 WHERE %1").arg(qStr)) &&
-           q.exec(QStringLiteral("UPDATE news SET new=0 WHERE %1").arg(qStr)) &&
-           collectUnreadFeedIds(q, idList);
-  })) return;
-
+  if (!applyBulkArticleChanges("Mark category read",
+          QStringLiteral("SELECT id FROM feeds WHERE xmlUrl!='' AND id IN "
+                         "(SELECT feedId FROM news WHERE %1 AND (read=0 OR new=1))").arg(qStr),
+          {QStringLiteral("UPDATE news SET read=1 WHERE %1 AND read=0").arg(qStr),
+           QStringLiteral("UPDATE news SET new=0 WHERE %1 AND new=1").arg(qStr)})) return;
+  emit requestCategoryCounts();
   emit signalMarkAllFeedsRead(0);
-  for (int id : std::as_const(idList)) {
-    slotUpdateStatus(id, true);
-  }
 }
 
 /** @brief Save icon in DB and emit signal to update it
  *----------------------------------------------------------------------------*/
 void UpdateObject::slotIconSave(QString feedUrl, QByteArray faviconData)
 {
+  if (shutdownPrepared_) return;
   auto databaseAccess = Database::backgroundAccess();
   if (feedUrl.isEmpty()) return;
 
@@ -956,6 +990,7 @@ void UpdateObject::slotIconSave(QString feedUrl, QByteArray faviconData)
 
 void UpdateObject::slotIconSaveById(int feedId, QByteArray faviconData, QString resultKey)
 {
+  if (shutdownPrepared_) return;
   auto databaseAccess = Database::backgroundAccess();
   const QString error = saveFeedIcon(feedId, faviconData, {});
   emit signalIconSaveFinished(resultKey, error.isEmpty() ? faviconData : QByteArray(), error);
@@ -979,6 +1014,7 @@ QString UpdateObject::saveFeedIcon(int feedId, const QByteArray &faviconData, co
 
 void UpdateObject::prepareNewsFilter(int feedId, bool folder, quint64 request)
 {
+  if (shutdownPrepared_) return;
   {
     auto databaseAccess = Database::backgroundAccess();
     QString error;
@@ -996,10 +1032,11 @@ void UpdateObject::prepareNewsFilter(int feedId, bool folder, quint64 request)
 
 void UpdateObject::slotSqlQueryExec(QString query)
 {
+  if (shutdownPrepared_) return;
   auto databaseAccess = Database::backgroundAccess();
   QSqlQuery q(db_);
   if (!q.exec(query)) {
-    qCritical() << __PRETTY_FUNCTION__ << __LINE__
+    qCritical() << Q_FUNC_INFO << __LINE__
                 << "q.lastError(): " << q.lastError().text();
   }
 }
@@ -1008,23 +1045,10 @@ void UpdateObject::slotSqlQueryExec(QString query)
  *---------------------------------------------------------------------------*/
 void UpdateObject::slotMarkAllFeedsOld()
 {
-  auto databaseAccess = Database::backgroundAccess();
-  QList<int> idList;
-  if (!DbTransaction::run(db_, "Mark all feeds old", [&](QSqlQuery &q) {
-    if (!q.exec(QStringLiteral("UPDATE news SET new=0 WHERE new==1 AND deleted==0")) ||
-        !q.exec(QStringLiteral("SELECT id FROM feeds WHERE newCount!=0"))) return false;
-    while (q.next()) idList.append(q.value(0).toInt());
-    return !q.lastError().isValid();
-  })) return;
-
-  // Feed recounts start their own transactions.
-  for (int id : std::as_const(idList))
-    slotRecountFeedCounts(id);
-  slotRecountCategoryCounts();
-
+  if (!applyBulkArticleChanges("Mark all feeds old",
+          QStringLiteral("SELECT id FROM feeds WHERE xmlUrl!='' AND newCount!=0"),
+          {QStringLiteral("UPDATE news SET new=0 WHERE new=1 AND deleted=0")})) return;
   emit signalUpdateNews(NewsTabWidget::RefreshWithPos);
-
-  slotRefreshInfoTray();
 }
 
 DatabaseBackup::Result UpdateObject::createBackup(DatabaseBackup::Trigger trigger, int cleanOverride)
@@ -1048,6 +1072,7 @@ void UpdateObject::saveMemoryDatabase()
  *---------------------------------------------------------------------------*/
 void UpdateObject::startCleanUp(bool isShutdown, QStringList feedsIdList, QList<int> foldersIdList)
 {
+  if (shutdownPrepared_ && !isShutdown) return;
   auto databaseAccess = Database::backgroundAccess();
   QString error;
   if (!db_.transaction()) {
@@ -1093,7 +1118,7 @@ void UpdateObject::startCleanUp(bool isShutdown, QStringList feedsIdList, QList<
   QString warning;
   // VACUUM itself commits a change. Check after retention and read-state
   // updates have committed, before an idle shutdown can dirty the database.
-  if (vacuum && !(isShutdown && Database::memoryDatabaseUnchanged())) {
+  if (vacuum && !(isShutdown && Database::databaseUnchanged())) {
     QSqlQuery optimize(db_);
     if (!optimize.exec("VACUUM")) {
       warning = tr("Cleanup completed, but database optimization failed: %1")
@@ -1328,12 +1353,15 @@ void UpdateObject::cleanUpShutdown()
   startCleanUp(true, feedsIdList, foldersIdList);
 }
 
-void UpdateObject::quitApp()
+void UpdateObject::quitApp(ParseObject &parser)
 {
-  auto databaseAccess = Database::backgroundAccess();
-  if (!shutdownPrepared_) {
-    shutdownPrepared_ = true;
-  }
+  Q_ASSERT(QThread::currentThread() == thread());
+  if (shutdownPrepared_) return;
+  // Finish accepted replies while finishUpdate can still record their poll
+  // results. No event loop runs between draining the queue and cleanup.
+  parser.finishPending();
+  shutdownPrepared_ = true;
+  updateModelTimer_->stop();
   retryQuitApp();
 }
 

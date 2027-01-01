@@ -138,6 +138,10 @@ HEADERS += \
     src/notifications/notificationsnewsitem.h \
     src/notifications/notificationswidget.h \
     src/app/mainapplication.h \
+    src/preferences/languagechoices.h \
+    src/preferences/languagefonts.h \
+    src/preferences/pages/languagefontspage.h \
+    src/preferences/fontstyle.h \
     src/preferences/settings.h \
     src/backup/databasebackup.h \
     src/platform/filemanager.h \
@@ -176,6 +180,7 @@ HEADERS += \
     src/widgets/lineedit.h \
     src/widgets/reorderabletreecontroller.h \
     src/widgets/searchlineedit.h \
+    src/widgets/wizardbackbutton.h \
     src/widgets/toolbutton.h \
     src/articles/filters/filterrulesdialog.h \
     src/articles/filters/newsfiltersdialog.h \
@@ -193,6 +198,8 @@ SOURCES += \
     src/preferences/pages/backupsettingspage.cpp \
     src/preferences/pages/browsersettingspage.cpp \
     src/preferences/pages/feedssettingspage.cpp \
+    src/preferences/languagechoices.cpp \
+    src/preferences/pages/languagefontspage.cpp \
     src/preferences/pages/fontscolorssettingspage.cpp \
     src/preferences/pages/generalsettingspage.cpp \
     src/preferences/pages/labelssettingspage.cpp \
@@ -324,9 +331,6 @@ win32-g++ {
 win32-msvc* {
   LIBS += -lpsapi
   LIBS += -lUser32
-
-  QMAKE_CXXFLAGS += -D__PRETTY_FUNCTION__=__FUNCTION__
-  QMAKE_CFLAGS += -D__PRETTY_FUNCTION__=__FUNCTION__
 }
 
 DISTFILES += \
@@ -350,9 +354,6 @@ unix:!mac {
   desktop.files = $$PROJECT_GENERATED_DIR/$${PROJECT_NAME}.desktop
   desktop.path =  $$quote($$PREFIX/share/applications)
 
-  target1.files = $$PROJECT_GENERATED_DIR/icons/48/$${PROJECT_NAME}.png
-  target1.path =  $$quote($$PREFIX/share/pixmaps)
-
   icon_16.files =  $$PROJECT_GENERATED_DIR/icons/16/$${PROJECT_NAME}.png
   icon_32.files =  $$PROJECT_GENERATED_DIR/icons/32/$${PROJECT_NAME}.png
   icon_48.files =  $$PROJECT_GENERATED_DIR/icons/48/$${PROJECT_NAME}.png
@@ -371,7 +372,7 @@ unix:!mac {
 
   metainfo.files = $$PROJECT_GENERATED_DIR/$${PROJECT_BUNDLE_ID}.metainfo.xml
   metainfo.path = $$PREFIX/share/metainfo
-  INSTALLS += target desktop target1 metainfo
+  INSTALLS += target desktop metainfo
   INSTALLS += icon_16 icon_32 icon_48 icon_64 icon_128 icon_256 icon_512
 }
 

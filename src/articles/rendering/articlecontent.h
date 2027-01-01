@@ -20,6 +20,7 @@
 #define ARTICLECONTENT_H
 
 #include <QString>
+#include <QSizeF>
 #include <QUrl>
 #include <QSet>
 class ArticleStyler; // JP:
@@ -35,6 +36,7 @@ const QString &iconClass();
 }
 
 namespace ArticleContent {
+QSizeF fitImage(const QSizeF &declared, const QSize &actual);
 QUrl resolveArticleUrl(const QUrl &feed, const QUrl &home, const QString &link);
 bool isExternalLink(const QUrl &url);
 bool isRemoteImage(const QUrl &url);

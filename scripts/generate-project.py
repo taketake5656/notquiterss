@@ -76,7 +76,8 @@ def load(source):
         'identity': {'name', 'bundle_namespace'},
         'release': {'version', 'date'},
         'project': {'repository', 'homepage', 'issues', 'releases', 'translations',
-                    'update_endpoint', 'email', 'copyright', 'original_copyright', 'original_project'},
+                    'update_endpoint', 'donation', 'developer', 'email', 'copyright',
+                    'original_copyright', 'original_project'},
         'resources': {'root', 'translations', 'qt_translations', 'styles',
                       'sounds', 'sharing_config', 'sharing_icons'},
         'files': {'database', 'log', 'cookies', 'last_feed', 'portable_marker', 'backup'}
@@ -100,10 +101,12 @@ def load(source):
     parsed = urlsplit(repository)
     if parsed.netloc != 'github.com' or not re.fullmatch(r'/[\w.-]+/[\w.-]+', parsed.path):
         raise ValueError('project.repository: expected https://github.com/owner/repository')
+    namespace = component(identity['bundle_namespace'], 'identity.bundle_namespace')
     result = dict(name=name, executable=name.lower(), translationPrefix=name + "_",
                   displayName=name,
                   organization=name,
-                  bundleId=component(identity['bundle_namespace'], 'identity.bundle_namespace') + '.' + name,
+                  bundleId=namespace + '.' + name,
+                  developerId=namespace, developerName=string(project['developer'], 'project.developer'),
                   version=version, numericVersion=numeric, releaseDate=date, sourceUrl=repository,
                   email=string(project['email'], 'project.email'),
                   copyright=string(project['copyright'], 'project.copyright'),
@@ -112,8 +115,9 @@ def load(source):
         ('homepage', 'homepageUrl', repository),
         ('issues', 'issuesUrl', repository + '/issues'),
         ('releases', 'releasesUrl', repository + '/releases'),
+        ('donation', 'donationUrl', project['donation']),
         ('original_project', 'originalProjectUrl', project['original_project']),
-        ('translations', 'translationsUrl', repository + '/tree/HEAD/' + data['resources']['root'] + '/external/' + data['resources']['translations']),
+        ('translations', 'translationsUrl', repository + '/blob/HEAD/' + data['resources']['root'] + '/external/' + data['resources']['translations'] + '/README.md'),
         ('update_endpoint', 'updateEndpoint', 'https://api.github.com/repos' + parsed.path + '/releases/latest')):
         result[output] = url(project.get(key, default), 'project.' + key)
     for section in ('resources', 'files'):

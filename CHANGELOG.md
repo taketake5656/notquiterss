@@ -1,3 +1,40 @@
+Version 1.0.0-rc1 (2027-01-01)
+
+**Linux upgrade from 0.95.16 or earlier:** Quit the old reader completely, including from the system tray, before starting the new version. NotQuiteRSS can detect an older copy running from the same location, but it may miss a separate installation or an older AppImage. Running both at once could damage your feed database.
+
+### New features and improvements
+* **Options → Appearance → Fonts by language** lets you choose different fonts for the article list, titles and text based on the language of each feed. The reader detects the language when the publisher supplies it, and you can override it in **Feed Properties → Display**. Preview your own text and get suggestions based on fonts already installed on your computer.
+* Added an **Application font** setting under **Options → Appearance → Fonts** for menus, dialogs, buttons and other interface elements. You can keep your existing article and feed fonts or update them all at once.
+* In Windows Qt 6 builds, **Options → Appearance → General** now offers legacy font rendering (GDI), which may make small text easier to read on some displays. Restart the application after changing this option.
+* Choose what happens when you double-click a feed in **Options → Feeds → General**: update it, open it in a new tab, open its homepage in your browser, mark its articles as read, show its properties, or do nothing. Updating remains the default.
+* In **Options → Feeds → Display**, you can now choose a date and time format or type your own and see a live preview. New installations follow your computer’s regional settings. If you’re upgrading, your saved formats stay the same.
+* **Bulk configure feeds → Text properties** now lets you change the content language and text direction of multiple feeds at once, without having to change both settings.
+* Simplified publication date settings in **Feed Properties**. Choose between accepting all articles, using the global setting (now shown in the dialog), or ignoring articles published before a date of your choice.
+* Improved feed discovery on websites that list direct links to RSS or Atom feeds, including links represented by images.
+* Article filters can now use the default notification text color automatically, rather than forcing a specific color that may be difficult to read with another theme.
+* Small website icons now look sharper when enlarged, especially on high-resolution displays. If you prefer a softer look, turn off **Sharpen enlarged website icons** in **Options → Appearance → General**. The change takes effect without a restart.
+* Made the startup splash screen sharper and added icons to several menu and system tray actions.
+* Reduced unnecessary disk activity and work at shutdown. Automatic backups and database maintenance can now skip unchanged databases, and rearranging feeds, expanding folders and changing notification preferences require fewer database writes. Manual backups and safety backups before upgrades are unaffected.
+* Added an Italian translation and updated the Russian and Simplified Chinese translations. The translation credits now acknowledge the use of AI alongside the human contributors.
+* Want to help translate NotQuiteRSS? The **Help translate NotQuiteRSS** link in the language settings opens a [step-by-step guide](resources/external/translations/README.md). You can suggest a correction or send a partial translation through a GitHub issue.
+
+### Bug fixes
+* Restoring an older backup is safer. If the reader can't update the backup to the current database format, it leaves both the backup and your current database untouched.
+* Fixed a problem where a backup with an unreadable settings file could replace a working backup. The reader now checks the copy before removing any older backups.
+* Upgrading a large feed database can now require less free disk space, reducing the risk of an update failing when your drive is nearly full.
+* Fixed images appearing stretched when an article specifies both their width and height, improved the display of images that are still loading or failed to load, restored some images that websites load on demand, and placed figure captions on their own lines.
+* Fixed the article header not showing the full date when simplified date and time formatting was disabled, incorrect feed creation times, and empty spaces for labels without icons.
+* Fixed selected font styles and weights not always being remembered or displayed correctly, including when marking articles as read or unread.
+* Fixed a problem where starred or labeled articles could reappear in the **Unread** view after marking an entire category as read. Bulk article actions now save article changes and feed counts together, keeping the displayed counts consistent if an error occurs.
+* Fixed a case where recently downloaded articles could be missed when saving an in-memory database during shutdown. The reader now finishes processing accepted feed updates before saving the database.
+* Fixed feeds sometimes not being refreshed correctly because an article's publication date was mistaken for the feed's last modification date. Improved the error message when a server returns a web page instead of a feed.
+* Fixed valid HTTPS feeds and article images sometimes failing to load on Windows because their security certificates were incorrectly rejected.
+* Fixed the main window sometimes forgetting its size or position when quitting, and folders unexpectedly expanding or collapsing after the feed list refreshed.
+* Fixed several appearance issues when starting the reader or switching themes, including category row highlighting, pane dividers, text placeholders and default colors.
+* Fixed the current article being refreshed twice when applying Options, and exported HTML articles potentially having their text or links altered when setting the document title.
+* Fixed the Add Feed wizard not growing to accommodate long error messages, the stray back arrow in wizards on Windows, and the **Help → About → Information** dialog opening partway down its list.
+* Improved startup error messages when launching without a graphical desktop, and addressed various other minor issues.
+
 Version 1.0.0-rc0 (2026-12-29)
 
 This is the first release candidate for 1.0.0. The window title now shows the full version, so you can tell which build you're testing.

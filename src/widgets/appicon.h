@@ -7,9 +7,11 @@
 
 namespace AppIcon {
 void initialize(const QString &id);
+void setFaviconSharpening(bool enabled);
 QIcon icon(const QString &path);
 QIcon icon(const QString &svgPath, const QString &pngPath);
 QIcon feed(const QByteArray &favicon = {});
+QIcon feedPixmap(const QPixmap &favicon);
 QPixmap pixmap(const QIcon &icon, const QSize &size, qreal dpr);
 
 // Paint against the current screen even when the label moves between windows.

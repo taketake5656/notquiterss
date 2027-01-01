@@ -452,7 +452,9 @@ QuiteRssMigration::Startup QuiteRssMigration::installScheduled(const QString &li
 
   const QSettings info(infoPath, QSettings::IniFormat);
   const QString id = info.value(QStringLiteral("id")).toString();
-  if (isScheduled(liveDatabase)) PendingDatabase::install(liveDatabase, result.error);
+  // DBの版は、この後の通常の起動処理で上げる。設定を読む前なので、ここでは行わない
+  if (isScheduled(liveDatabase))
+    PendingDatabase::install(liveDatabase, result.error, [](const QString &, QString &) { return true; });
   // 入れ替えた直後に落ちた場合も、印が一致すれば設定の保存から続ける
   if (id.isEmpty() || migrationId(liveDatabase) != id) {
     result.outcome = Outcome::Failed;
